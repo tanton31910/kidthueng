@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ตู้คิดถึง</title>
+  <!-- ข้อความในแท็กหัวหน้านี้ซ้ำกับ js/copy.js โดยตั้งใจ เพราะแอปแชตอ่านแท็กเหล่านี้โดยไม่รัน JavaScript -->
+  <meta name="description" content="ตู้ถ่ายรูปสติกเกอร์ในมือถือ ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน">
+  <meta property="og:title" content="ตู้คิดถึง">
+  <meta property="og:description" content="ตู้ถ่ายรูปสติกเกอร์ในมือถือ ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="icon" href="data:,">
+  <!-- theme.css holds every look value (colours, fonts, sizes); app.css only arranges. main.js sets theme-color from --browser-bar. -->
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/main.js"></script>
+  <!-- the gel hand on the wordmark and headings (theme.css --hand-on lists which elements) -->
+  <script type="module" src="js/lettering/screen.js"></script>
+</head>
+<body>
+  <noscript><p class="noscript">ตู้คิดถึงต้องเปิด JavaScript ในเบราว์เซอร์ก่อน จึงจะถ่ายรูปได้</p></noscript>
+  <main id="app">
+
+    <!-- หน้าแรก -->
+    <section data-screen="home" class="screen screen-home" aria-labelledby="home-title">
+      <header class="home-hero">
+        <h1 id="home-title" class="home-title" tabindex="-1" data-copy="appName"></h1>
+        <p class="home-lead" data-copy="homeLead"></p>
+        <p class="home-pitch" data-copy="homePitch"></p>
+      </header>
+      <!-- js/relay.js shows this when an unfinished relay is stored on this phone. A secondary button, so
+           ถ่ายกับคนที่คิดถึง stays the one main button (Task 11 (c)); app.css hides the pitch meanwhile so
+           both main choices still show without scrolling at 375x667. -->
+      <div class="resume-card" data-resume hidden>
+        <p class="relay-text" data-copy="resumeDraftHint"></p>
+        <button type="button" class="btn btn-secondary btn-center" data-action="resume-draft">
+          <span class="btn-label" data-copy="resumeDraft"></span>
+        </button>
+        <button type="button" class="btn btn-quiet btn-center" data-action="discard-draft">
+          <span class="btn-label" data-copy="resumeDraftDiscard"></span>
+        </button>
+      </div>
+      <div class="home-actions">
+        <button type="button" class="btn btn-primary" data-action="start-relay">
+          <span class="btn-label" data-copy="startRelay"></span>
+          <span class="btn-hint" data-copy="startRelayHint"></span>
+        </button>
+        <button type="button" class="btn btn-secondary" data-action="start-together">
+          <span class="btn-label" data-copy="startTogether"></span>
+          <span class="btn-hint" data-copy="startTogetherHint"></span>
+        </button>
+        <button type="button" class="btn btn-quiet" data-action="receive">
+          <span class="btn-label" data-copy="continueReceived"></span>
+        </button>
+      </div>
+      <footer class="home-foot">
+        <p class="home-privacy" data-copy="privacyNote"></p>
+        <div class="home-foot-row">
+          <p class="home-credit"><a href="https://www.tiktok.com/@dirtytans" target="_blank" rel="noopener" data-copy="madeBy"></a></p>
+          <!-- a few-second demo recorded from the real booth (tools/make-demo.mjs); js/demo.js loads it on the first tap -->
+          <button type="button" class="home-demo-toggle" data-action="home-demo" aria-expanded="false" aria-controls="home-demo">
+            <span class="icon icon-play" aria-hidden="true"></span>
+            <span class="home-demo-label" data-copy="homeDemo"></span>
+          </button>
+        </div>
+        <figure class="demo home-demo" id="home-demo" data-demo="together" hidden></figure>
+      </footer>
+    </section>
+
+    <!-- เลือกกรอบ -->
+    <section data-screen="frames" class="screen" aria-labelledby="frames-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="frames-title" class="bar-title" tabindex="-1" data-copy="framesTitle"></h2>
+      </header>
+      <!-- ขั้นที่ 1 จาก 3 when starting a relay (main.js) -->
+      <p class="step-count screen-step" data-frames-step hidden></p>
+      <p class="screen-hint" data-copy="framesHint"></p>
+      <div class="people-filter" data-people-filter hidden></div>
+      <div class="frame-list" data-frame-list></div>
+    </section>
+
+    <!-- กล้อง -->
+    <section data-screen="camera" class="screen" aria-labelledby="camera-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="camera-title" class="bar-title" tabindex="-1" data-copy="cameraTitle"></h2>
+      </header>
+      <div class="screen-body" data-camera-body></div>
+    </section>
+
+    <!-- แต่งรูป -->
+    <section data-screen="edit" class="screen" aria-labelledby="edit-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="edit-title" class="bar-title" tabindex="-1" data-copy="editTitle"></h2>
+      </header>
+      <div class="screen-body" data-edit-body></div>
+    </section>
+
+    <!-- เก็บรูปและส่ง -->
+    <section data-screen="export" class="screen" aria-labelledby="export-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="export-title" class="bar-title" tabindex="-1" data-copy="exportTitle"></h2>
+      </header>
+      <!-- js/relay.js: in a finished relay the first button sends the full sheet back into the chat -->
+      <div class="screen-body relay" data-relay-export hidden></div>
+      <!-- js/export.js: the finished sheet, บันทึกรูป (PNG) and รูปสำหรับสตอรี่ (1080x1920) -->
+      <div class="screen-body export" data-export-body></div>
+      <!-- js/clip.js: the short clip (MP4) is made here after editing; one save button -->
+      <div class="screen-body clip" data-clip-export hidden></div>
+    </section>
+
+    <!-- ต่อรูปที่ได้รับ -->
+    <section data-screen="receive" class="screen" aria-labelledby="receive-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="receive-title" class="bar-title" tabindex="-1" data-copy="receiveTitle"></h2>
+      </header>
+      <div class="screen-body" data-receive-body></div>
+    </section>
+
+    <!-- ส่งต่อ: ชื่อใต้รูป แล้วทำรูปส่งต่อ (js/relay.js) -->
+    <section data-screen="relay" class="screen" aria-labelledby="relay-title" hidden>
+      <header class="bar">
+        <button type="button" class="bar-back" data-action="back">
+          <span class="icon icon-back" aria-hidden="true"></span>
+          <span data-copy="back"></span>
+        </button>
+        <h2 id="relay-title" class="bar-title" tabindex="-1" data-copy="relayTitle"></h2>
+      </header>
+      <div class="screen-body" data-relay-body></div>
+    </section>
+
+  </main>
+</body>
+</html>

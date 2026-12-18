@@ -1,0 +1,1453 @@
+/* ตู้คิดถึง: layout and structure. Mobile first (iPhone Safari 16+, Chrome Android).
+   Every look value (colour, font, type size, radius, shadow, border, texture, spacing, motion) is a
+   custom property from theme.css; this file only arranges things. Do not put raw colours, fonts or
+   sizes here: add a token to theme.css instead, so the look stays swappable in one place. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  background-color: var(--bg);
+  background-image: var(--texture);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: var(--leading-heading);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.noscript {
+  padding: var(--pad);
+}
+
+/* A single-colour icon: the shape comes from an art file set as a mask in theme.css, the colour
+   from the text colour. */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* ---------- screens ---------- */
+
+#app {
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+}
+
+.screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding:
+    max(var(--space-3), env(safe-area-inset-top))
+    max(var(--pad), env(safe-area-inset-right))
+    max(var(--space-5), env(safe-area-inset-bottom))
+    max(var(--pad), env(safe-area-inset-left));
+}
+
+.screen-body {
+  padding-top: var(--space-2);
+}
+
+.screen-hint {
+  color: var(--text-soft);
+  margin: var(--space-1) 0 var(--space-4);
+}
+
+/* top bar with a back button */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--bar-min);
+  margin: 0 calc(-1 * var(--pad));
+  padding: var(--space-1) var(--pad);
+  background: var(--bg);
+}
+
+.bar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-button);
+  line-height: var(--leading-lead);
+  cursor: pointer;
+}
+
+.bar-title {
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+}
+
+/* ---------- home ---------- */
+
+.screen-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: max(var(--space-7), env(safe-area-inset-top));
+}
+
+/* Short phones (iPhone SE, 375x667): the credit and ดูคลิปวิธีถ่าย must still show without scrolling. */
+@media (max-height: 700px) {
+  .screen-home {
+    gap: var(--space-5);
+    padding-top: max(var(--space-6), env(safe-area-inset-top));
+  }
+}
+
+.home-title {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-hero);
+  letter-spacing: var(--tracking-hero);
+  color: var(--primary);
+}
+
+.home-lead {
+  margin-top: var(--space-1);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-lead);
+}
+
+.home-pitch {
+  margin-top: var(--space-2);
+  color: var(--text-soft);
+}
+
+.home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--button-min);
+  padding: var(--space-3) var(--pad);
+  border: 0;
+  border-radius: var(--radius-button);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--press-ms) ease;
+}
+
+.btn:active {
+  transform: scale(var(--press-scale));
+}
+
+.btn-label {
+  font-size: var(--text-button);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-lead);
+}
+
+.btn-hint {
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  opacity: var(--hint-opacity);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn-secondary {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+
+.btn-quiet {
+  min-height: var(--button-quiet-min);
+  background: transparent;
+  color: var(--text);
+  box-shadow: var(--border-quiet);
+}
+
+.home-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text-soft);
+  font-size: var(--text-small);
+}
+
+.home-credit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  text-underline-offset: var(--underline-offset);
+}
+
+/* ---------- frame picker ---------- */
+
+.frame-pack + .frame-pack {
+  margin-top: var(--space-5);
+}
+
+.frame-pack-title {
+  font-size: var(--text-pack);
+  font-weight: var(--weight-bold);
+  margin-bottom: var(--space-2);
+}
+
+.frame-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.frame-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.frame-card[aria-pressed="true"] {
+  box-shadow: var(--ring-selected);
+}
+
+.frame-thumb {
+  display: block;
+  max-width: 100%;
+  height: var(--thumb-height);
+  width: auto;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+}
+
+.frame-name {
+  font-size: var(--text-small);
+  line-height: var(--leading-lead);
+  text-align: center;
+}
+
+/* ---------- camera screen (js/shoot.js) ---------- */
+
+a.btn {
+  text-decoration: none;
+}
+
+.cam {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cam-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cam-radius);
+  background: var(--cam-stage-bg);
+}
+
+/* While the camera is live the stage has the slot's shape, so the preview shows exactly what the
+   photo will hold. In every other state the stage is just the message card. */
+.cam:is([data-state="ready"], [data-state="countdown"], [data-state="review"]) .cam-stage {
+  aspect-ratio: var(--slot-aspect, 3 / 4);
+  max-height: var(--cam-stage-max-h);
+}
+
+.cam:not(:is([data-state="ready"], [data-state="countdown"], [data-state="review"])) .cam-stage {
+  background: var(--cam-panel-bg);
+}
+
+/* The live preview stays on screen under the top bar while the page scrolls to the looks, หน้าใส and
+   the other controls: they show their effect only in the preview, so it must stay in view while they
+   are tapped (spec step 3). Everything below scrolls behind it. max-height keeps the stage at most
+   --cam-stage-max-h, so at least the rest of the screen is left for the controls. */
+.cam:is([data-state="ready"], [data-state="countdown"], [data-state="review"]) .cam-stage {
+  position: sticky;
+  top: var(--bar-min);
+  z-index: 4; /* above the controls scrolling behind it, below the top bar (z-index 5) */
+  box-shadow: 0 0 0 var(--space-3) var(--bg); /* a strip of page around it, so no control shows half cut */
+}
+
+/* Scrolling to a control (keyboard focus, a screen reader) stops below the pinned preview. */
+html:has([data-screen="camera"]:not([hidden]) .cam:is([data-state="ready"], [data-state="countdown"], [data-state="review"])) {
+  scroll-padding-top: calc(var(--bar-min) + var(--cam-stage-max-h) + var(--space-3));
+}
+
+/* iOS decodes camera frames only for a <video> that is in the page, so it stays in the page,
+   invisible; the canvas shows the picture. */
+.cam-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cam-preview {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* never stretched, even when max-height trims the stage */
+}
+
+.cam:not(:is([data-state="ready"], [data-state="countdown"], [data-state="review"])) .cam-preview {
+  visibility: hidden;
+}
+
+/* One task per screen: while a message is up (asking for the camera, an error, the in-app browser
+   notice, the camera stopped) only the message and its buttons show, plus photos already taken. */
+.cam:not(:is([data-state="ready"], [data-state="countdown"], [data-state="review"])) :is(.cam-tools, .cam-looks, .cam-note, .cam-smooth) {
+  display: none;
+}
+
+.cam:not(:is([data-state="ready"], [data-state="countdown"], [data-state="review"])):not(:has(.cam-shot.is-filled)) .cam-shots {
+  display: none;
+}
+
+.cam-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--cam-count-size);
+  font-weight: var(--cam-count-weight);
+  line-height: 1;
+  color: var(--cam-count-color);
+  text-shadow: var(--cam-count-shadow);
+  pointer-events: none;
+}
+
+.cam-flash {
+  position: absolute;
+  inset: 0;
+  background: var(--cam-flash-color);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cam-flash.is-on {
+  animation: cam-flash var(--cam-flash-ms) ease-out;
+}
+
+@keyframes cam-flash {
+  from {
+    opacity: var(--cam-flash-peak);
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.cam-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--pad);
+  color: var(--text);
+}
+
+.cam-panel-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cam-panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cam-panel-actions .btn {
+  align-items: center;
+  text-align: center;
+}
+
+.cam-link-field,
+.clip-link-field,
+.export-link-field {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-small);
+  box-shadow: var(--border-quiet);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.cam-status {
+  min-height: calc(var(--text-body) * var(--leading-body));
+  text-align: center;
+}
+
+/* One row of thumbnails; they shrink together to fit the width, never below a finger's size. */
+.cam-shots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.cam-shot {
+  display: grid;
+  place-items: center;
+  flex: 0 1 auto;
+  width: calc(var(--cam-shot-height) * var(--shot-ratio, 0.75));
+  min-width: var(--tap);
+  min-height: var(--tap);
+  aspect-ratio: var(--shot-aspect, 3 / 4);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cam-shot-radius);
+  overflow: hidden;
+  background: var(--cam-shot-bg);
+  color: var(--text-soft);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.cam-shot:disabled {
+  cursor: default;
+}
+
+.cam-shot.is-target {
+  box-shadow: var(--cam-shot-ring);
+}
+
+.cam-shot-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cam-shutter {
+  align-items: center;
+  text-align: center;
+}
+
+.cam-tools,
+.cam-looks,
+.cam-timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cam-tools {
+  gap: var(--space-3);
+}
+
+.cam-chip {
+  min-height: var(--chip-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-chip);
+  line-height: var(--leading-heading);
+  cursor: pointer;
+}
+
+.cam-chip[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--on-primary);
+}
+
+.cam-chip:disabled,
+.btn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.cam-note {
+  font-size: var(--text-small);
+  color: var(--text-soft);
+}
+
+.cam-smooth {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "label label value"
+    "less range more";
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cam-smooth-label {
+  grid-area: label;
+  font-size: var(--text-chip);
+}
+
+.cam-smooth-less {
+  grid-area: less;
+}
+
+.cam-smooth-more {
+  grid-area: more;
+}
+
+.cam-smooth .cam-range {
+  grid-area: range;
+  min-width: 0;
+}
+
+.cam-smooth .cam-range-value {
+  grid-area: value;
+  font-size: var(--text-chip);
+}
+
+.cam-range {
+  width: 100%;
+  min-height: var(--tap);
+  accent-color: var(--primary);
+}
+
+.cam-range-value {
+  min-width: 3ch;
+  text-align: right;
+}
+
+/* ---------- edit screen (js/editor.js) ---------- */
+
+/* The edit screen fills the phone screen: sheet on top, sticker tray and buttons below, so nothing
+   needs the page to scroll; only the sheet (tall strips) and the tray scroll inside themselves. */
+section[data-screen="edit"] {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100svh;
+}
+
+section[data-screen="edit"] > .screen-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.edit {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.edit-hint {
+  flex: none;
+  font-size: var(--text-small);
+  line-height: var(--leading-lead);
+  color: var(--text-soft);
+}
+
+.editor-stage {
+  position: relative;
+  flex: 0 1 auto; /* gives way on short phones, down to its minimum, before the buttons leave the screen */
+  height: var(--edit-stage-h);
+  min-height: var(--edit-stage-min-h);
+  padding: var(--edit-stage-pad);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card);
+  background: var(--edit-stage-bg);
+  touch-action: none; /* editor.js handles fingers: drag, two-finger resize and turn, scroll on bare paper */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.editor-sheet {
+  position: relative;
+  margin: 0 auto;
+  box-shadow: var(--edit-sheet-shadow);
+}
+
+.editor-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.editor-sticker {
+  position: absolute;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+/* The finger target reaches past the picture's edge (small stickers stay easy to hold). */
+.editor-sticker::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-2) * -1);
+}
+
+.editor-sticker.is-selected {
+  z-index: 2;
+  outline: var(--edit-select-outline);
+  outline-offset: var(--space-1);
+}
+
+.editor-sticker-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.editor-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--edit-handle-size);
+  height: var(--edit-handle-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--edit-handle-radius);
+  background: var(--edit-handle-bg);
+  color: var(--edit-handle-color);
+  box-shadow: var(--edit-handle-shadow);
+  font-size: var(--edit-handle-text);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.editor-handle-delete {
+  left: calc(var(--edit-handle-size) * -0.75);
+  top: calc(var(--edit-handle-size) * -0.75);
+}
+
+.editor-handle-turn {
+  right: calc(var(--edit-handle-size) * -0.75);
+  bottom: calc(var(--edit-handle-size) * -0.75);
+  cursor: grab;
+}
+
+.edit-tools {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.edit-tool {
+  flex: 1 1 0;
+  min-width: var(--tap-min);
+  min-height: var(--edit-tool-min);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-chip);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-heading);
+  cursor: pointer;
+}
+
+.edit-tool:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+/* Panel tabs scroll sideways inside themselves; the page never does. */
+.edit-tabs {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+
+.edit-tab {
+  flex: none;
+  min-width: var(--tap-min);
+  min-height: var(--tab-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--tab-bg);
+  color: var(--text);
+  font-size: var(--text-chip);
+  line-height: var(--leading-heading);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.edit-tab[aria-selected="true"] {
+  background: var(--tab-selected-bg);
+  color: var(--tab-selected-color);
+}
+
+.edit-panels {
+  flex: 1 1 0;
+  min-height: var(--tray-min-h);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tray-item), 1fr));
+  gap: var(--space-2);
+}
+
+.tray-sticker {
+  display: grid;
+  place-items: center;
+  min-width: var(--tap-min);
+  height: var(--tray-item);
+  padding: var(--tray-art-pad);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--tray-bg);
+  cursor: pointer;
+}
+
+.tray-sticker:active {
+  transform: scale(var(--press-scale));
+}
+
+.tray-art {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.edit-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.edit-field-label {
+  display: flex;
+  align-items: flex-end;
+  min-height: var(--tap-min);
+  font-weight: var(--weight-bold);
+}
+
+.edit-input {
+  width: 100%;
+  min-height: var(--input-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-small);
+  box-shadow: var(--border-quiet);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  line-height: var(--leading-body);
+}
+
+.edit-check,
+.edit-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: var(--tap-min);
+  min-height: var(--tap);
+  padding-right: var(--space-3);
+  cursor: pointer;
+}
+
+.edit-checkbox,
+.edit-radio-input {
+  flex: none;
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.edit-era {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.edit-era:disabled {
+  opacity: var(--disabled-opacity);
+}
+
+/* ค.ศ. and พ.ศ. name themselves; the legend is for screen readers only. */
+.edit-era-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.edit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* While typing the caption the sticker buttons and the hint step aside, so the text box, the date
+   switch and the sheet preview all fit on a short phone. */
+.edit[data-tab="text"] :is(.edit-tools, .edit-hint) {
+  display: none;
+}
+
+.edit[data-tab="text"] .edit-panels {
+  flex: 0 0 auto; /* the whole form shows; the sheet preview gives way */
+}
+
+.edit-status:empty {
+  display: none;
+}
+
+.edit-status {
+  font-size: var(--text-small);
+}
+
+.edit-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  flex: none;
+}
+
+.edit-actions .btn {
+  align-items: center;
+  white-space: nowrap;
+  text-align: center;
+  font-size: var(--text-button);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-lead);
+}
+
+/* ---------- shared bits ---------- */
+
+.btn-center {
+  align-items: center;
+  text-align: center;
+}
+
+/* Hidden from the eye, still reachable (the file input inside its big label button). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chip {
+  min-height: var(--chip-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-chip);
+  line-height: var(--leading-heading);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--on-primary);
+}
+
+/* ---------- relay frame list: how many people ---------- */
+
+.people-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.people-filter-label {
+  font-weight: var(--weight-bold);
+}
+
+.people-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- home: carry on with an unfinished relay ---------- */
+
+/* While the resume offer shows, the pitch line steps aside (the lead still says what the booth is), so
+   the offer and both main buttons fit in the first 667 px of an iPhone SE. */
+.screen-home:has(> .resume-card:not([hidden])) .home-pitch {
+  display: none;
+}
+
+.resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--relay-card-bg);
+}
+
+/* ---------- relay screens (js/relay.js) ---------- */
+
+.relay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.relay-lead {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-lead);
+}
+
+.relay-text {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.relay-note {
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  color: var(--text-soft);
+}
+
+.relay-heading {
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+}
+
+.relay-step {
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  color: var(--relay-step-color);
+}
+
+.relay-step-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.relay-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-7);
+  border-radius: var(--radius-card);
+  background: var(--relay-card-bg);
+}
+
+.relay-preview {
+  display: flex;
+  justify-content: center;
+  min-height: var(--edit-stage-min-h);
+}
+
+.relay-preview-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: var(--relay-preview-h);
+  width: auto;
+  height: auto;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+}
+
+.relay-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.relay-field-label {
+  font-weight: var(--weight-bold);
+}
+
+.relay-input {
+  width: 100%;
+  min-height: var(--input-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-small);
+  box-shadow: var(--border-quiet);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  line-height: var(--leading-body);
+}
+
+.relay-status:empty {
+  display: none;
+}
+
+.relay-error {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--relay-card-bg);
+  box-shadow: var(--relay-error-edge);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.relay-send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.relay-baton {
+  display: block;
+  max-width: 100%;
+  max-height: var(--relay-baton-max-h);
+  margin: 0 auto;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+  -webkit-touch-callout: default; /* long press offers บันทึกรูปภาพ */
+}
+
+.relay-pick {
+  position: relative;
+}
+
+.relay-pick:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.relay-pick.is-busy {
+  opacity: var(--relay-busy-opacity);
+  pointer-events: none;
+}
+
+/* ---------- short clip on the export screen (js/clip.js) ---------- */
+
+.clip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.clip[hidden] {
+  display: none;
+}
+
+.clip-heading {
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+}
+
+.clip-text {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.clip-note {
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  color: var(--text-soft);
+}
+
+.clip-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.clip-text[hidden],
+.clip-note[hidden] {
+  display: none;
+}
+
+.clip-video {
+  display: block;
+  max-width: 100%;
+  max-height: var(--clip-video-max-h);
+  margin: 0 auto;
+  border-radius: var(--radius-thumb);
+  background: var(--clip-video-bg);
+  box-shadow: var(--shadow-thumb);
+}
+
+/* ---------- export screen (js/export.js) ---------- */
+
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.export-preview {
+  display: block;
+  max-width: 100%;
+  max-height: var(--export-preview-max-h);
+  margin: 0 auto;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+  -webkit-touch-callout: default; /* long press offers บันทึกรูปภาพ */
+}
+
+.export-preview[hidden],
+.export-text[hidden],
+.export-note[hidden] {
+  display: none;
+}
+
+.export-text {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.export-note {
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  color: var(--text-soft);
+}
+
+.export-actions,
+.export-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- Task 11: steps, demo clips, the relay landing, camera help (senior screen rules) ---------- */
+
+.step-count {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-body);
+  color: var(--step-color);
+}
+
+.screen-step {
+  padding: 0 var(--pad);
+}
+
+.cam-step {
+  padding-bottom: var(--space-2);
+}
+
+/* home: ทำโดย on the left, ดูคลิปวิธีถ่าย on the right of the same row (no extra height above the fold) */
+.home-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.home-demo-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  box-shadow: var(--border-quiet);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.home-demo-toggle .icon {
+  width: calc(var(--icon-size) * 0.75);
+  height: calc(var(--icon-size) * 0.75);
+}
+
+.demo {
+  margin: 0;
+}
+
+.home-demo {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-3);
+}
+
+.home-demo[hidden] {
+  display: none;
+}
+
+.demo-video {
+  display: block;
+  height: var(--demo-h);
+  width: auto;
+  aspect-ratio: 390 / 844;
+  border-radius: var(--demo-radius);
+  background: var(--demo-bg);
+  box-shadow: var(--demo-shadow);
+}
+
+.home-demo .demo-video {
+  height: var(--home-demo-h);
+}
+
+/* the relay landing: who invites, free with no sign-up, the frame and the demo side by side */
+.relay-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.relay-free {
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--free-radius);
+  background: var(--free-bg);
+  color: var(--free-color);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-body);
+}
+
+.relay-welcome-show {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.relay-welcome-frame {
+  display: flex;
+  justify-content: center;
+  height: var(--welcome-frame-h);
+  min-width: 0;
+}
+
+.relay-welcome-canvas {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+}
+
+.relay-demo .demo-video {
+  height: var(--welcome-frame-h);
+}
+
+/* the ready-made message on the send step */
+.relay-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--invite-bg);
+  box-shadow: var(--invite-edge);
+}
+
+.relay-invite-text {
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* camera: ถ่ายแล้ว after each shot, on a cherry card so the word reads on any picture */
+.cam-count[data-kind='stamp'] {
+  font-size: var(--cam-stamp-size);
+  line-height: var(--leading-heading);
+  color: var(--cam-stamp-color);
+}
+
+.cam-stamp-word {
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--cam-stamp-radius);
+  background: var(--cam-stamp-bg);
+}
+
+/* camera: เลือกรูปจากเครื่องแทน and the picture guide after a refusal */
+.cam-pick {
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cam-pick-note {
+  font-weight: var(--weight-bold);
+}
+
+.cam-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.cam-guide-title {
+  font-weight: var(--weight-bold);
+}
+
+.cam-guide-phone {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cam-guide-os {
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  color: var(--text-soft);
+}
+
+.cam-guide-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+}
+
+.cam-guide-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--guide-bg);
+  box-shadow: var(--guide-edge);
+  text-align: center;
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  counter-increment: guide;
+}
+
+.cam-guide-step::before {
+  content: counter(guide);
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-2);
+  font-weight: var(--weight-bold);
+  color: var(--text-soft);
+}
+
+.cam-guide-mark {
+  width: var(--guide-mark);
+  height: var(--guide-mark);
+  color: var(--guide-mark-color);
+}

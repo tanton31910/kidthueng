@@ -1,0 +1,463 @@
+/* ตู้คิดถึง: the look. Every colour, font, type size, radius, shadow, border, texture, spacing and
+   motion value of the app and of the saved sheet lives here as a custom property, so the look can be
+   swapped by replacing this file, site/art/ and site/fonts/ only (plan: "Look on hold", 12 Dec 2569).
+   app.css and the JavaScript only read these names.
+   Look 5 ตู้เกาหลีวาดเล่น (President's pick, card kidlook, 13 Dec 2569; design-refs/kbooth/NOTES.md) with
+   lettering 1 เจลขาววาดเล่น (card kidfont, 13 Dec 2569 13.37; design-refs/fonts/gel/NOTES.md): a four-cut booth
+   print in cherry red with white gel-pen doodles, warm ink on glossy-paper white.
+   Two hands: the gel lettering (drawn in code by js/lettering/, family name "gel-hand") on the sheet, the
+   wordmark, headings and stickers; Niramit (site/fonts/, OFL: a looped Thai face with a friendly shape, 18 Dec 2569 after the President warned about default-looking UI fonts) for step instructions, main
+   buttons and helper text, because parents and grandparents follow those on their own
+   (research/2026-12-13-kidthueng-audience-family.md: body 20 px or more, button words 22 to 24 px bold,
+   main buttons 56 px or taller and 16 px apart, no handwriting fonts on instructions or buttons).
+   Thai text: headings need line-height >= 1.4 and body >= 1.6 so tone marks never touch the line above. */
+
+@font-face { font-family: "Niramit"; font-weight: 400; font-display: swap; src: url("../fonts/niramit-400.woff2") format("woff2"); }
+@font-face { font-family: "Niramit"; font-weight: 600; font-display: swap; src: url("../fonts/niramit-600.woff2") format("woff2"); }
+@font-face { font-family: "Niramit"; font-weight: 700; font-display: swap; src: url("../fonts/niramit-700.woff2") format("woff2"); }
+
+:root {
+  color-scheme: dark;
+
+  /* ---------- fonts ---------- */
+  --font-ui: "Niramit", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Loma", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-ui);
+  /* On-screen text drawn in the gel hand (js/lettering/screen.js reads this selector list): the wordmark,
+     the screen headings and the frame-pack names, where gel/NOTES.md measured the hand reading well (30 px
+     headings, 86 px wordmark). Buttons and instructions stay in Plex Looped (senior rule wins). */
+  --hand-on: ".home-title, .bar-title, .frame-pack-title, .hand";
+  --hand-pen-min: 1.6; /* px: the pen never gets thinner than this on screen */
+
+  /* ---------- type ---------- */
+  /* President 13 Dec 2569: text was too small; senior screen rules (research/2026-12-13-kidthueng-audience-family.md):
+     body >= 20px, button words 22 to 24 px bold, main buttons >= 56 px tall and >= 16 px apart. */
+  --text-body: 20px;
+  --text-small: 18px; /* helper text under buttons and fields (never the only instruction on a screen) */
+  --text-title: 30px; /* screen headings, drawn in the gel hand */
+  --text-lead: 22px;
+  --text-hero: 64px; /* the wordmark ตู้คิดถึง in the gel hand */
+  --text-button: 23px;
+  --text-chip: 20px; /* small choice buttons (countdown, colour, flip) */
+  --text-pack: 26px; /* frame-pack names in the gel hand */
+  --weight-bold: 700;
+  --weight-hero: 700;
+  --tracking-hero: 0;
+  --leading-body: 1.6;
+  --leading-heading: 1.45;
+  --leading-lead: 1.5;
+  --hint-opacity: 1;
+  --underline-offset: 4px;
+
+  /* ---------- colours: คืนคริสต์มาส, deep pine night (the President's pick, card kidbooth-colors, 18 Dec 2569) ----------
+   Red and green never say right and wrong: errors keep their words and left edge. The sheet and frame tokens below stay
+   light (they are pictures, not screen). */
+  --bg: #10261E; /* glossy-paper white */
+  --surface: #1B3A2E; /* grey backing */
+  --text: #F7F1E3; /* warm ink */
+  --text-soft: #C9D4C7;
+  --line: rgba(247, 241, 227, 0.24);
+  --primary: #D21F3C; /* cherry: the booth print */
+  --primary-pressed: #A9152F;
+  --on-primary: #FFFFFF;
+  --secondary: #F7F1E3;
+  --secondary-pressed: #E4DCC6;
+  --on-secondary: #10261E;
+  --selected: #F2C14E;
+  --focus: #F7F1E3;
+  --disabled-bg: #234537;
+  --disabled-text: #9BAA9F;
+  --browser-bar: var(--bg); /* phone status-bar colour; main.js copies it into <meta name="theme-color"> */
+  --texture: none;
+  --error: #FF9AA8;
+  --tray-ink: #0A1A14; /* the dark backing of the sticker tray (stickers are white gel on it) */
+
+  /* ---------- shape ---------- */
+  --radius-button: 999px; /* capsule buttons */
+  --radius-card: 18px;
+  --radius-small: 14px;
+  --radius-thumb: 6px;
+  --border-quiet: inset 0 0 0 2.5px var(--text); /* the quiet button: an ink outline like the board */
+  --ring-selected: inset 0 0 0 4px var(--selected); /* box-shadow of the chosen frame card */
+  --focus-ring: 3px solid var(--focus);
+  --focus-offset: 3px;
+  --shadow-thumb: 0 1px 2px rgba(43, 33, 36, 0.18);
+  --shadow-button: 0 2px 0 rgba(0, 0, 0, 0.4);
+  --icon-size: 24px;
+
+  /* ---------- spacing and sizes ---------- */
+  --pad: 20px;
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 28px;
+  --space-7: 40px;
+  --tap: 52px; /* back button and other icon buttons (always with a word) */
+  --tap-min: 48px; /* smallest touch target anywhere */
+  --button-min: 64px;
+  --button-quiet-min: 58px;
+  --button-gap: 16px; /* between main buttons */
+  --bar-min: 60px;
+  --app-max-width: 560px;
+  --thumb-height: 150px; /* frame picker previews; main.js draws them at this height */
+  --chip-min: 52px; /* height of small choice buttons */
+  --radius-chip: 999px;
+  --disabled-opacity: 1; /* disabled buttons use --disabled-bg/--disabled-text instead of fading */
+
+  /* ---------- motion ---------- */
+  --press-scale: 0.97;
+  --press-ms: 110ms;
+
+  /* ---------- camera screen (js/shoot.js) ---------- */
+  --cam-stage-bg: #1E1A17; /* behind the live picture */
+  --cam-stage-max-h: 55svh; /* keeps the shutter button on screen without scrolling */
+  --cam-radius: var(--radius-card);
+  --cam-panel-bg: var(--surface); /* plain card for camera messages (never on a pattern or photo) */
+  --cam-count-size: 128px;
+  --cam-count-color: #FFFFFF;
+  --cam-count-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+  --cam-count-weight: 800;
+  --cam-flash-color: #FFFFFF;
+  --cam-flash-ms: 320ms; /* js/shoot.js reads this to time the flash */
+  --cam-flash-peak: 0.95;
+  --cam-shot-height: 64px; /* thumbnails of the photos taken; js/shoot.js draws them at this height */
+  --cam-shot-bg: var(--surface);
+  --cam-shot-ring: inset 0 0 0 3px var(--selected); /* the slot being shot now */
+  --cam-shot-radius: var(--radius-small);
+
+  /* ---------- photo looks (read by js/filters.js) ----------
+     The colour looks of the photos and the strength of หน้าใส. Photos are images, so these never switch
+     in dark mode. Each look is a list of "name value" pairs; a name left out stays as shot:
+       temperature  + warmer (red up, blue down), - cooler        tint  + less green (pinker), - greener
+       saturation   1 as shot, 0 grey, above 1 stronger colour    contrast  1 as shot, below 1 softer
+       lift         raises the blacks (faded print), 0 to 0.2     exposure  - darker, + brighter (0.1 = 10%)
+     สีจริง is the photo as shot and has no entry. ขาวดำ is always grey; only contrast, lift and exposure apply.
+     Placeholder strengths until the skin pass (plan Task 13) tunes them to the chosen look. */
+  --photo-look-warm: temperature 0.07 tint 0.01 saturation 1.06 exposure 0.02;
+  --photo-look-cool: temperature -0.07 tint -0.01 saturation 0.98;
+  --photo-look-film: temperature 0.04 tint 0.015 saturation 0.82 contrast 0.9 lift 0.06;
+  --photo-look-bw: contrast 1.08 lift 0.02;
+  /* หน้าใส at 100 (the slider scales every value down to nothing at 0):
+       radius  blur size as a share of the photo's short side   range  how big a colour step still counts
+       amount  largest share of the smoothed picture            as skin (bigger steps are edges, kept sharp)
+       lift    brightening of the darks                         glow   soft light from the smoothed picture */
+  --photo-smooth: radius 0.03 range 0.12 amount 0.85 lift 0.04 glow 0.12;
+
+  /* ---------- edit screen (js/editor.js) ---------- */
+  --edit-stage-h: 38svh; /* the sheet preview; a tall strip scrolls inside it */
+  --edit-stage-min-h: 200px; /* on short phones the preview shrinks to this before buttons leave the screen */
+  --edit-stage-bg: var(--surface);
+  --edit-stage-pad: var(--space-3);
+  --edit-sheet-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  --edit-select-outline: 2px dashed var(--selected); /* around the chosen sticker */
+  --edit-handle-size: 48px; /* the round delete and turn handles on the chosen sticker */
+  --edit-handle-bg: var(--selected);
+  --edit-handle-color: #10261E;
+  --edit-handle-text: 20px; /* a button label, so the 20 px button rule applies */
+  --edit-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  --edit-handle-radius: 999px;
+  --edit-tool-min: 48px; /* sticker buttons under the sheet: smaller, bigger, turn, delete */
+  --tab-min: 48px;
+  --tab-bg: var(--surface);
+  --tab-selected-bg: var(--selected);
+  --tab-selected-color: var(--on-primary);
+  --tray-item: 64px; /* one sticker in the tray */
+  --tray-art-pad: 8px;
+  --tray-bg: rgba(251, 251, 249, 0.07); /* each sticker sits straight on the dark tray, die-cut edge showing */
+  --tray-min-h: 72px;
+  --input-h: 56px;
+  --input-bg: var(--bg);
+  --check-size: 26px;
+
+  /* ---------- relay screens (js/relay.js): send on, receive, resume ---------- */
+  --relay-preview-h: 34svh; /* the sheet so far; a tall strip gets narrower, never cut */
+  --relay-baton-max-h: 60svh; /* the baton picture shown for a long press */
+  --relay-card-bg: var(--surface); /* plain card behind steps, errors and the resume offer */
+  --relay-error-edge: inset 4px 0 0 var(--primary); /* left edge of an error card */
+  --relay-step-color: var(--text-soft);
+  --relay-busy-opacity: 0.6;
+  /* Task 11 senior rules: the relay landing and the demo clips */
+  --step-color: var(--text-soft); /* ขั้นที่ 1 จาก 3 */
+  --free-bg: var(--surface); /* ใช้ฟรี ไม่ต้องสมัคร: a plain pill, never on a pattern */
+  --free-color: var(--text);
+  --free-radius: var(--radius-chip);
+  --demo-bg: var(--cam-stage-bg); /* behind a demo clip while it loads */
+  --demo-radius: var(--radius-small);
+  --demo-shadow: var(--shadow-thumb);
+  --demo-h: 240px; /* the demo clip on the relay landing (a phone screen, 390 x 844) */
+  --home-demo-h: 52svh; /* the demo clip opened from the home screen */
+  --welcome-frame-h: 240px; /* the frame being joined, beside the demo clip */
+  --invite-bg: var(--surface); /* the ready-made message box on the send step */
+  --invite-edge: inset 4px 0 0 var(--text-soft);
+  --cam-stamp-size: 64px; /* ถ่ายแล้ว over the picture after each shot */
+  --cam-stamp-bg: rgba(210, 31, 60, 0.92); /* cherry, so the word reads on any picture */
+  --cam-stamp-color: #FFFFFF;
+  --cam-stamp-radius: var(--radius-card);
+  --guide-bg: var(--bg); /* one small phone screen of the camera guide */
+  --guide-edge: inset 0 0 0 2px var(--line);
+  --guide-mark: 32px;
+  --guide-mark-color: var(--primary);
+
+  /* ---------- short clip on the export screen (js/clip.js) ---------- */
+  --clip-video-max-h: 60svh; /* the clip playing; a tall strip gets narrower, never cut */
+  --clip-video-bg: var(--surface); /* behind the clip while it loads */
+
+  /* ---------- export screen (js/export.js) ---------- */
+  --export-preview-max-h: 46svh; /* the finished sheet; also the picture to long-press when saving fails */
+
+  /* ---------- the story picture (1080x1920, js/share.js toStory) ----------
+     In story pixels. The sheet sits inside these margins, clear of the bars IG and TikTok lay over a
+     story; the background is the frame palette's story colour (--sheet-story for the plain frames). */
+  --story-pad-x: 80px;
+  --story-pad-y: 240px;
+
+  /* ---------- the sheet (the saved picture; read by js/compose.js) ----------
+     The sheet is an image, so these never switch in dark mode. Frames point their palette at these
+     with "var(--sheet-paper)" and so on; js/packs/basic.js does. */
+  --sheet-paper: #FBF8EF;
+  --sheet-ink: #23211D;
+  --sheet-accent: #1E5B45;
+  --sheet-soft: #EEE7D6;
+  --sheet-story: #E9E0CB;
+  --sheet-muted: #5B574C;
+  /* gel-hand first: js/sheet-text.js draws it with the lettering engine (js/lettering/); the families after
+     it are only for text with a character the hand has no letter for (an emoji), drawn whole in that font. */
+  --sheet-font-caption: gel-hand, "Niramit", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Loma", sans-serif;
+  --sheet-font-label: var(--sheet-font-caption);
+  --sheet-font-meta: var(--sheet-font-caption);
+  --sheet-weight-caption: 700;
+  --sheet-weight-label: 700;
+  --sheet-weight-meta: 700; /* bold = a wider gel pen, so dates and times stay thick at phone size */
+  --sheet-weight-mark: 700;
+  --sheet-slot-radius: 0; /* photo corner radius in sheet pixels, for frames that set none */
+  --sheet-empty-edge: dashed; /* edge of an empty relay slot: dashed | solid | none */
+  --sheet-empty-edge-alpha: 0.4;
+  --sheet-empty-icon-tint: accent;
+  /* Turn marks on waiting relay sheets and relay screens (คนที่ ๑ to ๔, an idea from look 1): one colour per
+     person, light enough for warm-ink words on every print (cherry, ink, paper, grey, blush). */
+  --relay-person-1: #FFFFFF;
+  --relay-person-2: #FFC94D;
+  --relay-person-3: #9FD8F2;
+  --relay-person-4: #BDEBA5;
+  --relay-person-ink: #2B2124; /* colour of art/ui/slot-waiting.svg: accent | ink | none (keep the art's own colours) */
+
+  /* ---------- the designed frames (look 5 ตู้เกาหลีวาดเล่น, picked 13 Dec 2569; read by js/packs/*.js) ----------
+     Colours of design-refs/kbooth/NOTES.md: cherry print, white gel pen, the orange date stamp of a 2000s
+     camera, warm ink, glossy-paper white, grey backing. Blush is the pastel-couple print (ink and cherry on it,
+     never white text). Frame art (art/frames/) paints with these through palette roles, never raw values.
+     Like the other sheet tokens these never switch in dark mode. */
+  --frame-cherry: #D21F3C;
+  --frame-cherry-deep: #A9152F;
+  --frame-ink: #23211D;
+  --frame-ink-soft: #3D3A33; /* empty relay slot on the dark print */
+  --frame-paper: #FBF8EF;
+  --frame-grey: #EEE7D6;
+  --frame-gel: #FFFFFF;
+  --frame-gel-soft: #F9D5DB; /* date and link on the cherry print */
+  --frame-gel-shadow: rgba(43, 33, 36, 0.3); /* the faint drop under white ink, so it shows on a white shirt */
+  --frame-stamp: #FF8A1E;
+  --frame-hole: #D9D6D0; /* film sprocket holes */
+  --frame-pine: #1E5B45; /* the green half of Christmas (18 Dec 2569): a deep pine, never a bright green */
+  --frame-pine-deep: #144331;
+  --frame-pine-muted: #D3E6D8; /* date and link on the pine print */
+  --frame-cream: #F6EFDF;
+  --frame-cream-deep: #E9E0CB;
+  --frame-blush: #F7DDE0;
+  --frame-blush-deep: #EEC6CC;
+  --frame-muted-ink: #5E5A4E;
+  --frame-muted-dark: #CFC5C7;
+
+  /* ---------- the relay baton picture (read by js/baton.js) ----------
+     The QR code and the four corner marks are read back by the next person's phone: whatever the look,
+     keep --baton-code-ink dark and --baton-code-paper light (strong contrast), or the picture cannot be read. */
+  --baton-paper: var(--sheet-paper);
+  --baton-ink: var(--sheet-ink);
+  --baton-muted: var(--sheet-muted);
+  --baton-code-ink: #000000;
+  --baton-code-paper: #FFFFFF;
+}
+
+/* ---------- icons (art files are part of the look) ---------- */
+.icon-back {
+  -webkit-mask-image: url("../art/ui/back.svg");
+  mask-image: url("../art/ui/back.svg");
+}
+.icon-play {
+  -webkit-mask-image: url("../art/ui/play.svg");
+  mask-image: url("../art/ui/play.svg");
+}
+.icon-gear {
+  -webkit-mask-image: url("../art/ui/gear.svg");
+  mask-image: url("../art/ui/gear.svg");
+}
+.icon-compass {
+  -webkit-mask-image: url("../art/ui/compass.svg");
+  mask-image: url("../art/ui/compass.svg");
+}
+.icon-camera {
+  -webkit-mask-image: url("../art/ui/slot-waiting.svg");
+  mask-image: url("../art/ui/slot-waiting.svg");
+}
+.icon-lock {
+  -webkit-mask-image: url("../art/ui/lock.svg");
+  mask-image: url("../art/ui/lock.svg");
+}
+.icon-check {
+  -webkit-mask-image: url("../art/ui/check.svg");
+  mask-image: url("../art/ui/check.svg");
+}
+.icon-toggle {
+  -webkit-mask-image: url("../art/ui/toggle.svg");
+  mask-image: url("../art/ui/toggle.svg");
+}
+.icon-next {
+  -webkit-mask-image: url("../art/ui/next.svg");
+  mask-image: url("../art/ui/next.svg");
+}
+
+/* ---------- the gel hand on screen (js/lettering/screen.js) ---------- */
+.hand-svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  vertical-align: middle;
+}
+.hand-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- states in the look-5 hand (theme rules; html prefix wins over app.css layout rules) ---------- */
+html .home-title {
+  color: var(--text);
+}
+html .home-actions,
+html .cam-panel-actions,
+html .export,
+html .relay {
+  gap: var(--button-gap);
+}
+html .btn {
+  align-items: center;
+  text-align: center;
+  box-shadow: var(--shadow-button);
+  transition: transform var(--press-ms) ease, background-color var(--press-ms) ease;
+}
+html .btn-label {
+  font-size: var(--text-button);
+  font-weight: var(--weight-bold);
+}
+html .btn-primary:active {
+  background: var(--primary-pressed);
+}
+html .btn-secondary:active {
+  background: var(--secondary-pressed);
+}
+html .btn-quiet {
+  box-shadow: var(--border-quiet);
+}
+html .btn-quiet:active {
+  background: var(--surface);
+}
+html .btn:disabled,
+html .cam-chip:disabled,
+html .edit-tool:disabled,
+html .edit-era:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+  transform: none;
+}
+html .bar-back {
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+}
+html .bar-back:active,
+html .frame-card:active,
+html .tray-sticker:active {
+  transform: scale(var(--press-scale));
+}
+html .frame-card {
+  border: 2px solid transparent;
+}
+html .frame-card[aria-pressed="true"] {
+  border-color: var(--selected);
+  box-shadow: none;
+}
+html .frame-pack-title {
+  color: var(--text);
+}
+html .edit-tab[aria-selected="true"] {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 -4px 0 var(--selected);
+}
+html .edit-tool {
+  white-space: nowrap;
+}
+html .tray {
+  padding: var(--space-3);
+  background: var(--tray-ink);
+  border-radius: var(--radius-card);
+}
+html .edit-input,
+html input[type="text"] {
+  border: 2px solid var(--text);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  caret-color: var(--primary);
+  font-size: var(--text-body);
+}
+html .edit-input:focus,
+html input[type="text"]:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(43, 33, 36, 0.3); /* fallback for iOS 16.0 and 16.1, which have no color-mix() */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+html ::placeholder {
+  color: var(--text-soft);
+  opacity: 1;
+}
+html .cam-chip[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+html .relay-error,
+html .cam-panel[data-kind="error"] {
+  box-shadow: inset 5px 0 0 var(--error);
+}
+html * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+html input[type="range"] {
+  accent-color: var(--primary);
+}
+
+/* the turn tag on relay screens (js/relay.js .relay-turn, drawn in the gel hand through the .hand class) */
+html .relay-turn {
+  display: inline-block;
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-4);
+  border-radius: 999px;
+  background: var(--relay-person-1);
+  color: var(--relay-person-ink);
+  font-size: 28px;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-heading);
+  box-shadow: inset 0 0 0 2.5px var(--relay-person-ink);
+  transform: rotate(-2deg);
+}
+html .relay-turn[data-person="1"] { background: var(--relay-person-2); transform: rotate(1.5deg); }
+html .relay-turn[data-person="2"] { background: var(--relay-person-3); }
+html .relay-turn[data-person="3"] { background: var(--relay-person-4); transform: rotate(2deg); }
