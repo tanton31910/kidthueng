@@ -28,6 +28,7 @@ import './relay.js';
 import './clip.js';
 import './export.js';
 import './demo.js';
+import './music.js';
 
 export const SCREENS = Object.freeze(['home', 'frames', 'camera', 'edit', 'export', 'receive', 'relay']);
 

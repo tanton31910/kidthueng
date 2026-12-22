@@ -83,6 +83,7 @@
   --shadow-thumb: 0 1px 2px rgba(43, 33, 36, 0.18);
   --shadow-button: 0 2px 0 rgba(0, 0, 0, 0.4);
   --icon-size: 24px;
+  --leading-tight: 1.35;
 
   /* ---------- spacing and sizes ---------- */
   --pad: 20px;
@@ -283,6 +284,14 @@
 .icon-back {
   -webkit-mask-image: url("../art/ui/back.svg");
   mask-image: url("../art/ui/back.svg");
+}
+.icon-music {
+  -webkit-mask-image: url("../art/ui/music.svg");
+  mask-image: url("../art/ui/music.svg");
+}
+.icon-music-off {
+  -webkit-mask-image: url("../art/ui/music-off.svg");
+  mask-image: url("../art/ui/music-off.svg");
 }
 .icon-play {
   -webkit-mask-image: url("../art/ui/play.svg");

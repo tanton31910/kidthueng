@@ -31,6 +31,10 @@ const copy = {
 
   // ปุ่มและหัวข้อที่ใช้ร่วมกัน
   back: 'ย้อนกลับ',
+  // background music button on every screen (js/music.js)
+  music: 'เพลง',
+  musicStop: 'หยุดเพลง',
+  musicPlay: 'เปิดเพลง',
   framesTitle: 'เลือกกรอบ',
   framesTitleRelay: 'เลือกกรอบส่งต่อ',
   framesHint: 'แตะกรอบที่ชอบ แล้วเริ่มถ่าย',

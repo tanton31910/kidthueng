@@ -123,6 +123,8 @@ button {
 }
 
 .bar-back {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--space-0);
@@ -140,8 +142,41 @@ button {
 }
 
 .bar-title {
+  text-wrap: balance;
   font-size: var(--text-title);
   font-weight: var(--weight-bold);
+}
+
+/* the music button (js/music.js moves it into the header of the screen on show): icon over its word */
+.music-toggle {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin-left: auto;
+  padding: var(--space-0) var(--space-1);
+  border: 0;
+  box-shadow: var(--border-quiet);
+  border-radius: var(--radius-small);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-chip);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+
+/* home has no header bar: the button sits in the empty corner above the name */
+.screen-home {
+  position: relative;
+}
+
+.screen-home > .music-toggle {
+  position: absolute;
+  top: max(var(--space-2), env(safe-area-inset-top));
+  right: max(var(--pad), env(safe-area-inset-right));
 }
 
 /* ---------- home ---------- */
