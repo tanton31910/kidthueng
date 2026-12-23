@@ -48,10 +48,8 @@ button.className = 'music-toggle';
 button.dataset.music = '';
 const icon = document.createElement('span');
 icon.setAttribute('aria-hidden', 'true');
-const label = document.createElement('span');
-label.className = 'music-label';
-label.textContent = copy.music; // short, so long screen titles still fit on a small phone
-button.append(icon, label);
+// icon only (President, 23 ธ.ค. 2569: no word under the note); aria-label below still says what a press does
+button.append(icon);
 
 /** The button says what a press will do, from what is really sounding. */
 function sync() {
