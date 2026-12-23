@@ -71,6 +71,8 @@ const SPOTS = [
 ];
 /** A finger that moves less than this (CSS px) between down and up is a tap. */
 const TAP_SLOP = 10;
+/** The scroll hint stays away when less than this (CSS px) of the sheet is still below the stage. */
+const SCROLL_HINT_SLACK = 24;
 /** Sticker size limits: long side as a share of the sheet's short side. */
 const MIN_LONG_SHARE = 0.04;
 const MAX_LONG_SHARE = 1.2;
@@ -817,6 +819,18 @@ export function openEditor({ frameId, frame: frameArg, cells = [], clips, looks,
   body.replaceChildren(root);
 
   const ed = createEditor(stage, frame, frame.layout, { cells, date, labels });
+  // A tall strip does not fit the box: say that the photos below are one drag away, until the end of
+  // the sheet is in view. It sits over the bottom of the box and lets fingers through.
+  const scrollHint = el('p', 'editor-scroll-hint', { text: copy.editHintScroll, hidden: true });
+  stage.append(scrollHint);
+  const syncScrollHint = () => {
+    scrollHint.hidden = stage.scrollHeight - stage.clientHeight - stage.scrollTop <= SCROLL_HINT_SLACK;
+  };
+  stage.addEventListener('scroll', syncScrollHint, { passive: true });
+  // The box and the sheet in it change size on their own (screen shown, phone turned, preview drawn).
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(syncScrollHint) : null;
+  sizes?.observe(stage);
+  sizes?.observe(stage.querySelector('.editor-sheet'));
   // cellRefs: the photos as they were when the preview was last drawn, to spot a retake on return.
   const state = { ed, frameId: frame.id, cells, cellRefs: [...cells], root, off: null };
   screenEditor = state;
@@ -899,7 +913,11 @@ export function openEditor({ frameId, frame: frameArg, cells = [], clips, looks,
     eraRadios.BE.checked = st.era === 'BE';
     eraSet.disabled = !st.showDate;
   };
-  state.off = ed.on(sync);
+  const unsubscribe = ed.on(sync);
+  state.off = () => {
+    unsubscribe();
+    sizes?.disconnect();
+  };
   sync();
   ed.ready.then(() => {
     if (screenEditor !== state) return;

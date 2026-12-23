@@ -8,17 +8,21 @@
 //   width x height (the cell's size in the video, clipFrameSize), flipped left to right when `mirror`,
 //   and keeps only the last `seconds`. capture.stop() -> Clip {frames: ImageBitmap[], fps, width, height}
 //   (frames may be empty); capture.cancel() drops everything.
-// renderClipVideo({frame, layout, clips, stills, overlays, opts, onProgress}) -> Promise<{blob, mime:
-//   'video/mp4', via: 'webcodecs'|'mediarecorder', width, height, seconds}>
+// renderClipVideo({frame, layout, clips, stills, overlays, opts, onProgress, motion}) -> Promise<{blob,
+//   mime: 'video/mp4', via: 'webcodecs'|'mediarecorder', width, height, seconds}>
 //   frame: frame object or id; clips/stills: one entry per layout slot (a cell with a clip plays it, a
 //   cell without one shows its still photo, e.g. the other people in a relay); overlays and opts as for
 //   composeSheet (editor overlays() and opts()). Every cell loops its clip; the video lasts CLIP_LOOPS
 //   times the longest clip, at most MAX_SECONDS.
+//   motion: 'relay' (the last person of a finished relay; timing in clip-timeline.js): the photos without
+//   a clip fade into their cells one by one, then the cells with a clip play it, then the finished sheet
+//   bounces once and holds; at most RELAY_MAX_SECONDS. It needs no clip at all, only photos.
 //   Way 1 (Safari 16.4+, Chrome): WebCodecs VideoEncoder (H.264, the first profile the phone takes at
 //   this size), packed into MP4 by vendor/mp4-muxer.js (loaded only now). Frames are made one by one, so
 //   this is faster than real time and never depends on canvas.captureStream (black video on some iOS).
-//   Way 2, only without VideoEncoder: MediaRecorder on canvas.captureStream() when it can record MP4.
-//   Neither: rejects with ClipError {code: 'unsupported'}. No clip in any cell: ClipError 'noclips'.
+//   Way 2, without VideoEncoder or when it fails half way: MediaRecorder on canvas.captureStream() when it
+//   can record MP4. Neither: rejects with ClipError {code: 'unsupported'}. No clip in any cell (and not a
+//   relay with photos): ClipError 'noclips'.
 //   Nothing has sound: the camera is opened with audio: false (camera.js) and the MP4 has one video track.
 // clipSupport() -> 'webcodecs' | 'mediarecorder' | null (what this browser has, checked without encoding).
 // clipFrameSize(layoutId, slotIndex) -> {width, height}; videoSize(layoutId) -> {width, height, scale}.
@@ -29,6 +33,8 @@
 // inline, looping) and one big บันทึกคลิป button (share.js: share sheet, else a download). A phone that
 // cannot make a clip gets one short line (copy.clipUnsupported) and the photo part of the screen is not
 // touched; any other failure says so and offers ทำคลิปอีกครั้ง. Nothing disappears by itself.
+// In a finished relay the box is always there when the phone can make a clip (also without any clip left
+// after a reload), sits right under the send-back button, and shows how far the clip has come.
 // data-state on the box: making | ready | failed | unsupported (tests and styles). clipState() for tests.
 //
 // Photos and clips never leave the phone except through the share sheet the user picks. All sheet text
@@ -38,10 +44,11 @@ import copy from './copy.js';
 import { app } from './main.js';
 import { getFrame } from './packs/index.js';
 import { computeLayout, coverCrop } from './layout.js';
-import { normalizeOptions, drawBase, drawCells, drawTop, ensureSheetAssets } from './compose.js';
+import { normalizeOptions, drawBase, drawCells, drawTop, drawPhoto, ensureSheetAssets } from './compose.js';
 import { attachStickerImages } from './stickers/index.js';
 import { shareFiles } from './share.js';
 import { fileStamp } from './dates.js';
+import { relayTimeline, fadeIn, POP_FRAMES, BOUNCE, BOUNCE_FRAMES } from './clip-timeline.js';
 import { detectInAppBrowser } from './ua.js';
 import { openOutHelp } from './open-out.js';
 
@@ -204,7 +211,7 @@ async function pickCodec(width, height, bitrate) {
 // ---------- drawing the frames ----------
 
 /** Sets up the drawing: frame background and everything above the photos are drawn once and reused. */
-async function makePainter({ frame, layout, clips, stills, overlays, opts }) {
+async function makePainter({ frame, layout, clips, stills, overlays, opts, motion }) {
   const f = typeof frame === 'string' ? getFrame(frame) : frame;
   if (!f) throw new ClipError('failed', `unknown frame ${frame}`);
   const layoutId = layout || f.layout;
@@ -236,7 +243,9 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts }) {
   const moving = L.slots.map((_, i) => (clips && clips[i] && clips[i].frames && clips[i].frames.length ? clips[i] : null));
   const longest = Math.max(0, ...moving.map((c) => (c ? c.frames.length : 0)));
   const fps = (moving.find(Boolean) || {}).fps || CLIP_FPS;
-  const total = Math.min(longest * CLIP_LOOPS, Math.floor(MAX_SECONDS * fps));
+  const stillOnly = L.slots.map((_, i) => (!moving[i] && stills && stills[i]) || null);
+  const tl = motion === 'relay' ? relayTimeline({ stills: stillOnly, longest, fps, loops: CLIP_LOOPS }) : null;
+  const total = tl ? tl.total : Math.min(longest * CLIP_LOOPS, Math.floor(MAX_SECONDS * fps));
 
   const paint = (i) => {
     const cells = L.slots.map((_, s) => (moving[s] ? moving[s].frames[i % moving[s].frames.length] : (stills && stills[s]) || null));
@@ -248,13 +257,52 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts }) {
     ctx.restore();
     ctx.drawImage(top, 0, 0);
   };
+
+  // The relay order (clip-timeline.js). A cell that has no photo yet shows the frame's soft fill only.
+  const waiting = { ...o, emptyText: '' };
+  let copyCanvas = null; // the frame being bounced is read from a copy of itself
+  const paintRelay = (i) => {
+    const k = i - (tl.arrive + tl.play); // frames into the last beat, where every cell is its real photo
+    const cells = L.slots.map((_, s) => {
+      if (k >= 0) return (stills && stills[s]) || (moving[s] ? moving[s].frames.at(-1) : null);
+      if (moving[s]) return i < tl.arrive ? null : moving[s].frames[(i - tl.arrive) % moving[s].frames.length];
+      return i >= tl.appear.get(s) + POP_FRAMES ? stillOnly[s] : null;
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(base, 0, 0);
+    ctx.save();
+    ctx.scale(sx, sy);
+    drawCells(ctx, f, L, cells, waiting);
+    // A photo on its way in fades up at full size (clip-timeline.js fadeIn).
+    for (const [s, t0] of tl.appear) {
+      if (i < t0 || i >= t0 + POP_FRAMES) continue;
+      ctx.save();
+      ctx.globalAlpha = fadeIn(i - t0);
+      drawPhoto(ctx, stillOnly[s], L.slots[s], o.theme.slotRadius);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.drawImage(top, 0, 0);
+    if (k >= 0 && k < BOUNCE_FRAMES) {
+      if (!copyCanvas) {
+        copyCanvas = document.createElement('canvas');
+        copyCanvas.width = width;
+        copyCanvas.height = height;
+      }
+      copyCanvas.getContext('2d').drawImage(canvas, 0, 0);
+      const z = 1 + BOUNCE * Math.sin((Math.PI * (k + 1)) / (BOUNCE_FRAMES + 1));
+      ctx.drawImage(copyCanvas, (width * (1 - z)) / 2, (height * (1 - z)) / 2, width * z, height * z);
+    }
+  };
+
   const free = () => {
-    for (const c of [base, top, canvas]) {
+    for (const c of [base, top, canvas, copyCanvas]) {
+      if (!c) continue;
       c.width = 0;
       c.height = 0;
     }
   };
-  return { canvas, width, height, fps, total, longest, paint, free };
+  return { canvas, width, height, fps, total, longest, paint: tl ? paintRelay : paint, free };
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -327,18 +375,28 @@ async function encodeRecorder(p, type, onProgress) {
 }
 
 /** Makes the MP4. See the top of this file. */
-export async function renderClipVideo({ frame, layout, clips = [], stills = [], overlays = [], opts = {}, onProgress } = {}) {
+export async function renderClipVideo({ frame, layout, clips = [], stills = [], overlays = [], opts = {}, onProgress, motion } = {}) {
   const support = clipSupport();
   if (!support) throw new ClipError('unsupported', 'this browser can neither encode H.264 nor record MP4');
-  if (!(clips || []).some((c) => c && c.frames && c.frames.length)) throw new ClipError('noclips', 'no cell has a clip');
-  const p = await makePainter({ frame, layout, clips, stills, overlays, opts });
+  // A relay's clip can be made from the photos alone: they fade in one by one.
+  const photosAlone = motion === 'relay' && (stills || []).some(Boolean);
+  if (!hasClips({ clips }) && !photosAlone) throw new ClipError('noclips', 'no cell has a clip');
+  const p = await makePainter({ frame, layout, clips, stills, overlays, opts, motion });
   try {
     let blob = null;
     let via = 'webcodecs';
-    if (support === 'webcodecs') blob = await encodeWebCodecs(p, onProgress);
+    let broke = null;
+    if (support === 'webcodecs') {
+      try {
+        blob = await encodeWebCodecs(p, onProgress);
+      } catch (err) {
+        broke = err; // the encoder gave up half way (memory, a lost codec): one try with the recorder
+        console.warn('clip: the video encoder failed', err);
+      }
+    }
     if (!blob) {
       const type = recorderType();
-      if (!type) throw new ClipError('unsupported', 'no H.264 encoder for this size and no MP4 recorder');
+      if (!type) throw broke || new ClipError('unsupported', 'no H.264 encoder for this size and no MP4 recorder');
       via = 'mediarecorder';
       blob = await encodeRecorder(p, type, onProgress);
     }
@@ -389,21 +447,30 @@ function hasClips(detail) {
   return Array.isArray(detail.clips) && detail.clips.some((c) => c && c.frames && c.frames.length);
 }
 
+/** In a finished relay the box sits right under the send-back button, so บันทึกคลิป is on the first screen. */
+function placeBox(box, relayMode) {
+  const above = document.querySelector(relayMode ? '[data-relay-export]' : '[data-export-body]');
+  if (above && above.nextElementSibling !== box) above.after(box);
+  box.classList.toggle('clip-relay', relayMode);
+}
+
 function renderClipExport(detail) {
   const box = document.querySelector('[data-clip-export]');
   if (!box) return;
   const token = ++view.token;
   forget();
   const supported = Boolean(clipSupport());
-  // A phone that can make clips but has none this time (a finished relay that arrived complete): no box.
-  if (!detail || !detail.frame || (supported && !hasClips(detail))) {
+  const relayMode = app.mode === 'relay';
+  placeBox(box, relayMode);
+  // Together with no clip at all (every photo picked from the phone): no box. A finished relay always has
+  // one, because its photos alone make a clip.
+  if (!detail || !detail.frame || (supported && !relayMode && !hasClips(detail))) {
     view.status = 'idle';
     box.hidden = true;
     box.replaceChildren();
     delete box.dataset.state;
     return;
   }
-  const relayMode = app.mode === 'relay';
   const heading = el('h3', 'clip-heading hand', { text: copy.clipTitle });
   const status = el('p', 'clip-text', { role: 'status', 'aria-live': 'polite' });
   box.replaceChildren(heading, status);
@@ -424,9 +491,22 @@ function renderClipExport(detail) {
     setState('making');
     status.textContent = copy.clipMaking;
     for (const n of [...box.children]) if (n !== heading && n !== status) n.remove();
+    // The percent is for the eyes only: read aloud it would repeat all the way up.
+    const percent = el('span', '', { 'aria-hidden': 'true', 'data-clip-percent': '' });
+    if (relayMode) status.append(percent);
     let out;
     try {
-      out = await renderClipVideo({ frame: detail.frame, clips: detail.clips, stills: detail.cells, overlays: detail.overlays, opts: detail.opts });
+      out = await renderClipVideo({
+        frame: detail.frame,
+        clips: detail.clips || [],
+        stills: detail.cells,
+        overlays: detail.overlays,
+        opts: detail.opts,
+        motion: relayMode ? 'relay' : undefined,
+        onProgress: (done) => {
+          percent.textContent = ` ${Math.round(done * 100)}%`;
+        },
+      });
     } catch (err) {
       if (token !== view.token) return;
       view.error = err;
@@ -451,7 +531,8 @@ function renderClipExport(detail) {
     video.muted = true; // the attribute alone is not enough for autoplay in every browser
     video.playsInline = true;
     video.src = view.url;
-    const note = el('p', 'clip-note', { text: relayMode ? copy.clipRelayNote : copy.clipReadyNote });
+    const relayNote = hasClips(detail) ? copy.clipRelayNote : copy.clipRelayStillNote;
+    const note = el('p', 'clip-note', { text: relayMode ? relayNote : copy.clipReadyNote });
     const save = button(copy.clipSave);
     // What happened after บันทึกคลิป, right under the button the person just tapped (the line at the
     // top is above the video, off screen on a phone by then).

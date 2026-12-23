@@ -2,16 +2,41 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ตู้คิดถึง</title>
-  <!-- ข้อความในแท็กหัวหน้านี้ซ้ำกับ js/copy.js โดยตั้งใจ เพราะแอปแชตอ่านแท็กเหล่านี้โดยไม่รัน JavaScript -->
+  <!-- ข้อความในแท็กหัวหน้านี้ซ้ำกับ js/copy.js โดยตั้งใจ เพราะแอปแชตและเครื่องมือค้นหาอ่านแท็กเหล่านี้โดยไม่รัน
+       JavaScript ข้อความสำรองในหน้าแรกข้างล่างก็เช่นกัน (main.js เขียนทับด้วยข้อความเดียวกัน ชื่อแท็บตั้งจาก
+       copy.pageTitle) tests/unit/search.test.mjs ไม่ผ่านเมื่อข้อความสองแห่งไม่ตรงกัน -->
+  <title>ตู้คิดถึง ตู้ถ่ายรูปสติกเกอร์ออนไลน์ ถ่ายในมือถือ ฟรี</title>
   <meta name="description" content="ตู้ถ่ายรูปสติกเกอร์ในมือถือ ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน">
   <meta property="og:title" content="ตู้คิดถึง">
   <meta property="og:description" content="ตู้ถ่ายรูปสติกเกอร์ในมือถือ ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tanton31910.github.io/kidthueng/">
+  <meta property="og:locale" content="th_TH">
+  <meta property="og:site_name" content="ตู้คิดถึง">
+  <meta property="og:image" content="https://tanton31910.github.io/kidthueng/art/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://tanton31910.github.io/kidthueng/">
   <meta name="color-scheme" content="dark">
   <meta name="format-detection" content="telephone=no">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="art/ui/favicon.svg" type="image/svg+xml">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "ตู้คิดถึง",
+    "url": "https://tanton31910.github.io/kidthueng/",
+    "description": "ตู้ถ่ายรูปสติกเกอร์ในมือถือ ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน",
+    "inLanguage": "th",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Web browser",
+    "offers": { "@type": "Offer", "price": 0, "priceCurrency": "THB" }
+  }
+  </script>
   <!-- theme.css holds every look value (colours, fonts, sizes); app.css only arranges. main.js sets theme-color from --browser-bar. -->
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/app.css">
@@ -26,9 +51,9 @@
     <!-- หน้าแรก -->
     <section data-screen="home" class="screen screen-home" aria-labelledby="home-title">
       <header class="home-hero">
-        <h1 id="home-title" class="home-title" tabindex="-1" data-copy="appName"></h1>
-        <p class="home-lead" data-copy="homeLead"></p>
-        <p class="home-pitch" data-copy="homePitch"></p>
+        <h1 id="home-title" class="home-title" tabindex="-1" data-copy="appName">ตู้คิดถึง</h1>
+        <p class="home-lead" data-copy="homeLead">ตู้ถ่ายรูปสติกเกอร์ในมือถือ</p>
+        <p class="home-pitch" data-copy="homePitch">ส่งต่อให้คนที่คิดถึงถ่ายต่อในแชต อยู่คนละที่ก็ได้รูปใบเดียวกัน</p>
       </header>
       <!-- js/relay.js shows this when an unfinished relay is stored on this phone. A secondary button, so
            ถ่ายกับคนที่คิดถึง stays the one main button (Task 11 (c)); app.css hides the pitch meanwhile so
@@ -42,17 +67,19 @@
           <span class="btn-label" data-copy="resumeDraftDiscard"></span>
         </button>
       </div>
+      <!-- js/main.js fills this inside an app's own browser (TikTok, LINE ...): the way out, before anything -->
+      <div data-inapp-home hidden></div>
       <div class="home-actions">
         <button type="button" class="btn btn-primary" data-action="start-relay">
-          <span class="btn-label" data-copy="startRelay"></span>
-          <span class="btn-hint" data-copy="startRelayHint"></span>
+          <span class="btn-label" data-copy="startRelay">ถ่ายกับคนที่คิดถึง</span>
+          <span class="btn-hint" data-copy="startRelayHint">อยู่คนละที่ ถ่ายแล้วส่งต่อในแชต</span>
         </button>
         <button type="button" class="btn btn-secondary" data-action="start-together">
-          <span class="btn-label" data-copy="startTogether"></span>
-          <span class="btn-hint" data-copy="startTogetherHint"></span>
+          <span class="btn-label" data-copy="startTogether">ถ่ายตอนนี้</span>
+          <span class="btn-hint" data-copy="startTogetherHint">อยู่ด้วยกัน หรือถ่ายคนเดียว</span>
         </button>
         <button type="button" class="btn btn-quiet" data-action="receive">
-          <span class="btn-label" data-copy="continueReceived"></span>
+          <span class="btn-label" data-copy="continueReceived">ต่อรูปที่ได้รับ</span>
         </button>
       </div>
       <footer class="home-foot">

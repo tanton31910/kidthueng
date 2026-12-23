@@ -51,6 +51,7 @@ import { getFrame } from './packs/index.js';
 import { computeLayout, coverCrop } from './layout.js';
 import { openCamera, CameraError } from './camera.js';
 import { detectInAppBrowser, detectPlatform, externalBrowserUrl } from './ua.js';
+import { menuSteps } from './open-out.js';
 import { cameraGuide } from './camera-guide.js';
 import { createFilter } from './filters.js';
 import { startClipCapture, clipFrameSize, clipSupport, CLIP_SECONDS } from './clip.js';
@@ -383,6 +384,7 @@ function renderPanel() {
   const s = session.state;
   const lines = [];
   const actions = [];
+  let steps = null; // the app's menu, numbered (in-app browser with no open button)
   const button = (label, onClick, cls = 'btn btn-primary') => {
     const b = el('button', { type: 'button', class: cls }, el('span', { class: 'btn-label', text: label }));
     b.addEventListener('click', onClick);
@@ -401,17 +403,21 @@ function renderPanel() {
     lines.push(allTaken ? copy.resumeAllTaken : copy.resumeHint);
     actions.push(button(session.resume && session.resume.length ? copy.resumeShooting : copy.cameraOpen, () => resume(), reopenCls));
   } else if (s === 'inapp' || (s === 'error' && session.error === 'inapp')) {
-    lines.push(s === 'inapp' ? copy.openInBrowser : copy.cameraInApp);
     const ua = navigator.userAgent;
     const where = { app: detectInAppBrowser(ua), platform: detectPlatform(ua) };
+    lines.push(s === 'inapp' ? copy.openInBrowser : fmt(copy.cameraInApp, { app: copy.inAppNames[where.app] || where.app }));
     const direct = externalBrowserUrl(location.href, where);
     if (direct) {
       actions.push(el('a', { class: 'btn btn-primary', href: direct }, el('span', { class: 'btn-label', text: copy.openInBrowserButton })));
+      actions.push(el('p', { class: 'cam-still', text: copy.openInBrowserSteps }));
+    } else {
+      steps = menuSteps('cam');
     }
-    lines.push(copy.openInBrowserSteps);
-    actions.push(button(copy.copyLink, (e) => copyLink(e.currentTarget), 'btn btn-quiet'));
+    // With no open button (iPhone), copying the link is the way out, so it is the main button.
+    actions.push(button(copy.copyLink, (e) => copyLink(e.currentTarget), direct ? 'btn btn-quiet' : reopenCls));
     actions.push(pickButton());
     if (s === 'inapp') {
+      actions.push(el('p', { class: 'cam-warn', text: copy.inAppTryWarning }));
       actions.push(
         button(copy.tryHereAnyway, () => {
           inAppDismissed = true;
@@ -437,7 +443,7 @@ function renderPanel() {
     }
   }
   panel.hidden = !lines.length && !actions.length;
-  panelText.replaceChildren(...lines.map((line) => el('p', { text: line })));
+  panelText.replaceChildren(...lines.map((line) => el('p', { text: line })), ...(steps ? [steps] : []));
   // After a refusal: a picture of the screens to go through on this phone to turn the camera back on.
   if (s === 'error' && session.error === 'denied') panelText.append(cameraGuide(detectPlatform(navigator.userAgent)));
   if (session.pickNote) panelText.append(el('p', { class: 'cam-pick-note', role: 'status', text: session.pickNote }));
@@ -489,8 +495,12 @@ async function pickPhotos(files) {
   }
   if (session !== run) return;
   const left = run.slots.filter((i) => !run.cells[i]).length;
-  run.pickNote = failed ? copy.pickFromPhoneFailed : left ? fmt(copy.pickFromPhoneLeft, { n: left }) : fmt(copy.shotsDone, { n: run.slots.length });
+  const filledUp = !left && (!failed || !targets.length);
+  if (filledUp) run.pickNote = fmt(copy.pickFromPhoneDone, { n: run.slots.length, button: doneText() });
+  else run.pickNote = failed ? copy.pickFromPhoneFailed : fmt(copy.pickFromPhoneLeft, { n: left });
   render();
+  // With the camera off, the photos and the button to go on are below the screen: bring them up.
+  if (filledUp) ui.shutter.scrollIntoView({ block: 'nearest', behavior: 'auto' });
 }
 
 /** One photo file, decoded the way the phone shows it (turned upright), as a photo for slotIndex. */
@@ -535,6 +545,11 @@ async function copyLink(buttonEl) {
   if (ok && label) label.textContent = copy.linkCopied;
 }
 
+/** The words on the button that takes the finished photos on (relay sends on, together goes to edit). */
+function doneText() {
+  return session.doneLabel || (session.mode === 'relay' ? copy.shootDoneNext : copy.shootDoneEdit);
+}
+
 function renderShutter() {
   const { shutter } = ui;
   const label = shutter.querySelector('.btn-label');
@@ -550,7 +565,7 @@ function renderShutter() {
   }
   const done = s === 'review' || canFinishWithoutCamera();
   if (done) {
-    text = session.doneLabel || (session.mode === 'relay' ? copy.shootDoneNext : copy.shootDoneEdit);
+    text = doneText();
     enabled = true;
   }
   label.textContent = text;

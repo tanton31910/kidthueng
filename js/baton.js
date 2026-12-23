@@ -109,7 +109,8 @@ function graphemes(text) {
 }
 
 function normalizeLabel(label) {
-  return typeof label === 'string' ? label.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+  if (typeof label !== 'string') return '';
+  return label.replace(/(?!\u200d)\p{Cf}/gu, '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim();
 }
 
 /** The label as it will travel: spaces tidied, then cut to LABEL_MAX units on a letter boundary. */
@@ -262,7 +263,7 @@ export function decodeMeta(str) {
         label += String.fromCodePoint(cp);
       } else throw fmt('label byte');
     }
-    labels.push(label);
+    labels.push(clampLabel(label));
   }
   const lookCount = take();
   if (lookCount > MAX_SLOTS) throw fmt('looks');
@@ -278,6 +279,12 @@ export function decodeMeta(str) {
   return { v, frameId, people, filled, labels, looks };
 }
 
+/** Labels of people with every photo in; '' for everyone else (nobody writes the next person's name for them). */
+export function labelsWithPhotos(layout, meta) {
+  const done = (p) => layout.slots.some((s) => s.person === p) && layout.slots.every((s, i) => s.person !== p || meta.filled[i]);
+  return meta.labels.map((label, p) => (done(p) ? label : ''));
+}
+
 /** The booth link that carries a baton string in its hash. */
 export function batonLink(metaStr) {
   return `${copy.siteUrl}#j=${metaStr}`;
@@ -286,7 +293,7 @@ export function batonLink(metaStr) {
 /** The baton string from a link or hash ("...#j=<s>"), or null when there is none. */
 export function metaFromLink(link) {
   if (typeof link !== 'string') return null;
-  const m = /#(?:.*&)?j=([A-Za-z0-9_-]+)/.exec(link);
+  const m = /#(?:[^#]*&)?j=([A-Za-z0-9_-]+)/.exec(link);
   return m ? m[1] : null;
 }
 
@@ -470,9 +477,13 @@ export async function buildBatonImage({ frame, cells = [], meta }) {
 // ---------------------------------------------------------------------------------------------
 // Reader
 
-const QR_TRY_LONG_SIDE = 1600; // first QR search on a copy this size (fast); then at full size
+const QR_TRY_LONG_SIDE = 1600; // first QR search on a copy this size (fast); then at up to QR_RETRY_PIXELS
 const MIN_CELL_PX = 110; // a slot narrower than this in the picture is too small to give usable photos
 const MAX_RESIDUAL = 0.45; // of a mark's side: worst allowed misfit of the corner marks
+// Second search. Capped by pixels, so a tall scrolling screenshot keeps its width and a huge picture
+// cannot freeze the page; the long side is capped too, for strips longer than a canvas can be.
+const QR_RETRY_PIXELS = 16e6;
+const QR_RETRY_LONG_SIDE = 16000;
 let jsQRLoading = null;
 
 function loadJsQR() {
@@ -500,7 +511,8 @@ async function findQr(src, W, H) {
   const tries = [];
   const first = Math.min(1, QR_TRY_LONG_SIDE / Math.max(W, H));
   tries.push(first);
-  if (first < 1) tries.push(1);
+  const second = Math.min(1, Math.sqrt(QR_RETRY_PIXELS / (W * H)), QR_RETRY_LONG_SIDE / Math.max(W, H));
+  if (second > first) tries.push(second);
   for (const scale of tries) {
     const { data, w, h } = pixels(src, 0, 0, W, H, scale);
     const found = jsQR(data, w, h, { inversionAttempts: 'dontInvert' });
@@ -688,6 +700,7 @@ export async function readBaton(image) {
     if (L.kind !== 'relay' || L.people !== meta.people || L.slots.length !== meta.filled.length) {
       throw new BatonError('unknownFrame', `${meta.frameId} does not match this booth's layout ${L.id}`);
     }
+    meta.labels = labelsWithPhotos(L, meta);
 
     // First estimate from the QR finder patterns (centres 3.5 modules in from the code's corners).
     const count = Number.isInteger(qr.version) && qr.version > 0 ? 17 + 4 * qr.version : null;

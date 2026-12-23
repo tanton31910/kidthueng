@@ -29,6 +29,18 @@ import './clip.js';
 import './export.js';
 import './demo.js';
 import './music.js';
+import { arrivalBox } from './open-out.js';
+
+// GitHub Pages cannot send frame-ancestors: inside someone else's frame show only a way out.
+if (window.top !== window.self) {
+  const out = document.createElement('a');
+  out.href = location.href;
+  out.target = '_top';
+  out.rel = 'noopener';
+  out.textContent = copy.appName;
+  document.body.replaceChildren(out);
+  throw new Error('framed');
+}
 
 export const SCREENS = Object.freeze(['home', 'frames', 'camera', 'edit', 'export', 'receive', 'relay']);
 
@@ -103,6 +115,12 @@ function goBack() {
 export function framesFor(mode, today = new Date()) {
   return pickerGroups(mode, today);
 }
+
+/** Drawing time for picker previews before the browser gets a turn. */
+const THUMB_SLICE_MS = 12;
+
+/** Waits for the next animation frame: the browser paints what is drawn so far in between. */
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** CSS pixel height of a frame preview, as theme.css sizes .frame-thumb (--thumb-height). */
 function thumbHeight(list) {
@@ -199,7 +217,13 @@ export async function renderFramePicker(mode) {
   applyPeopleFilter();
   await ensureSheetFonts();
   const height = thumbHeight(list);
+  let since = performance.now();
   for (const { card, frame } of thumbs) {
+    // Many cards: hand the screen back to the browser between them, so names and taps do not wait.
+    if (performance.now() - since > THUMB_SLICE_MS) {
+      await nextFrame();
+      since = performance.now();
+    }
     if (!card.isConnected) continue; // the picker was rebuilt meanwhile
     const canvas = renderThumbnail(frame, { height: height || undefined, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
     canvas.className = 'frame-thumb';
@@ -269,10 +293,16 @@ function syncBrowserBar() {
 }
 
 function start() {
-  document.title = copy.appName;
+  document.title = copy.pageTitle; // the same words as the static <title>, which search engines read
   syncBrowserBar();
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', syncBrowserBar);
   applyCopy();
+  const wayOut = arrivalBox();
+  if (wayOut) {
+    const slot = document.querySelector('[data-inapp-home]');
+    slot.append(wayOut);
+    slot.hidden = false;
+  }
   show('home', { replace: true });
   window.dispatchEvent(new CustomEvent('app:ready'));
   document.documentElement.dataset.ready = 'true';

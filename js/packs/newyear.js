@@ -22,4 +22,9 @@ export default [
   frame('ny-countdown', 'strip4', CHERRY),
   frame('ny-relay-3x2', 'relay3x2', PAPER), // white print: clearly not the red six-photo xmas-gifts (Gemini 16 Dec 2569)
   frame('ny-relay-4x2', 'relay4x2', INK),
+  frame('ny-relay-sky-2x2', 'relay2x2', INK),
+  frame('ny-relay-count-4x1', 'relay4x1', PAPER), // not red: two four-person frames already are
+  frame('ny-relay-count-3x2', 'relay3x2', CHERRY), // red: the other three-person New Year frame is white
+  frame('ny-relay-card-2x1', 'relay2x1', PAPER),
+  frame('ny-relay-party-3x3', 'relay3x3', INK),
 ];

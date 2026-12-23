@@ -23,7 +23,8 @@
 //   the receive screen offer copy.resumeDraft while one is stored. The #j= link is cleared from the
 //   address once its picture is read, so a reload (iOS drops the page when LINE takes over) comes back
 //   to the home screen with that offer, not to the receive screen. Reading the same baton again keeps
-//   the photos this person already took (copy.receiveKeptOwn). Only a send through the share sheet
+//   the photos this person already took (copy.receiveKeptOwn). (Inside an app's browser the link stays
+//   in the address, so it can still be carried to Safari or Chrome.) Only a send through the share sheet
 //   clears the stored relay: a download may save nothing (LINE on Android) or land in Files instead of
 //   Photos (iOS), so after a download the photos stay and the screen says to long-press the picture.
 //
@@ -42,12 +43,13 @@ import { show, app, currentScreen } from './main.js';
 import { getFrame } from './packs/index.js';
 import { computeLayout } from './layout.js';
 import { renderThumbnail, ensureSheetAssets, composeSheet } from './compose.js';
-import { encodeMeta, decodeMeta, batonLink, metaFromLink, buildBatonImage, readBaton, batonErrorMessage, clampLabel, BATON_VERSION } from './baton.js';
+import { encodeMeta, decodeMeta, batonLink, metaFromLink, buildBatonImage, readBaton, batonErrorMessage, clampLabel, labelsWithPhotos, BATON_VERSION } from './baton.js';
 import { startSession } from './shoot.js';
 import { openEditor } from './editor.js';
 import { shareFiles } from './share.js';
 import { saveDraft, loadDraft, hasDraft, clearDraft } from './draft.js';
-import { detectInAppBrowser } from './ua.js';
+import { detectInAppBrowser, externalBrowserUrl } from './ua.js';
+import { arrivalBox } from './open-out.js';
 import { fileStamp } from './dates.js';
 import { ensureStickerArt } from './stickers/index.js';
 import { fillDemo } from './demo.js';
@@ -161,8 +163,13 @@ async function refreshResume() {
   for (const card of cards) card.hidden = !stored;
 }
 
-/** Removes the #j= link from the address bar entry, once its picture has been read. */
+/**
+ * Removes the #j= link from the address bar entry, once its picture has been read. Not inside an app's
+ * browser: the person still has to leave it, and both the app's menu (open in browser) and คัดลอกลิงก์
+ * take the address as it stands.
+ */
 function clearLinkHash() {
+  if (detectInAppBrowser(navigator.userAgent)) return;
   if (!metaFromLink(location.hash)) return;
   history.replaceState(history.state, '', location.pathname + location.search);
 }
@@ -288,6 +295,7 @@ function renderRelay() {
     main.hidden = false;
     preview.hidden = false;
     status.textContent = '';
+    main.before(status); // back out of the send box (now hidden), where the next progress line shows
   }
 
   main.addEventListener('click', async () => {
@@ -308,7 +316,9 @@ function renderRelay() {
       r.baton = {
         file: new File([blob], `kidthueng-${fileStamp()}-baton.jpg`, { type: 'image/jpeg' }),
         url: URL.createObjectURL(blob),
-        link: batonLink(encodeMeta(meta)),
+        // The link typed into the chat (not the one in the QR code): LINE opens it in the phone's own
+        // browser because of ?openExternalBrowser=1. Other apps ignore the parameter.
+        link: externalBrowserUrl(batonLink(encodeMeta(meta)), { app: 'line' }),
       };
       img.src = r.baton.url;
       inviteText.textContent = inviteMessage(r);
@@ -354,13 +364,16 @@ function renderRelay() {
     }
     if (result === 'shared') {
       status.textContent = copy.relaySent;
+      sendBox.after(status);
       clearDraft().then(refreshResume);
     } else if (result === 'downloaded') {
       // Nothing is known to be saved: keep the stored relay and say how to save the picture by hand.
       status.textContent = copy.relayDownloaded;
       longPress.hidden = true;
+      // Right under the button that was just tapped, and on the screen: nothing else visibly changed.
+      send.after(status);
+      status.scrollIntoView({ block: 'nearest', behavior: 'auto' });
     }
-    if (result !== 'cancelled') sendBox.after(status);
   });
 
   copyInvite.addEventListener('click', async () => {
@@ -386,6 +399,8 @@ function renderRelay() {
 
 let pendingReceive = null;
 let receiveBuilt = false;
+/** The full page link, set only while checkHash shows the receive screen (the address is bare then). */
+let arrivalLink;
 
 /** What the #j= link says before any picture: {meta, error} (error is the Thai message, or null). */
 function readLinkHint(str) {
@@ -395,6 +410,7 @@ function readLinkHint(str) {
     if (!frame) return { meta, error: copy.batonUnknownFrame };
     const L = computeLayout(frame.layout);
     if (L.kind !== 'relay' || L.people !== meta.people || L.slots.length !== meta.filled.length) return { meta, error: copy.batonUnknownFrame };
+    meta.labels = labelsWithPhotos(L, meta);
     return { meta, error: null };
   } catch (err) {
     if (err && err.code === 'version') return { meta: null, error: copy.batonNewerVersion };
@@ -407,9 +423,11 @@ function renderReceive({ meta = null, error = null } = {}) {
   if (!body) return;
   receiveBuilt = true;
   const root = el('div', 'relay');
+  root.append(...[arrivalBox(arrivalLink)].filter(Boolean)); // inside an app's browser: the way out, before anything
 
-  // Before anything else: who invites you, that it is free with no sign-up, the frame you are joining
-  // (from the link; the photos come with the picture in step 1) and a few-second demo.
+  // Before anything else: who invites you and that it is free with no sign-up. Step 1 and its button
+  // come next, on the first screen. The frame you are joining (from the link; the photos come with the
+  // picture in step 1) and a few-second demo sit below, so the demo's drawn button is not tapped.
   const frame = meta ? getFrame(meta.frameId) : null;
   const names = frame ? namesOf(computeLayout(frame.layout), meta.filled, meta.labels) : '';
   const welcome = el('section', 'relay-welcome');
@@ -424,7 +442,6 @@ function renderReceive({ meta = null, error = null } = {}) {
   const demo = el('figure', 'demo relay-demo');
   fillDemo(demo, 'receive');
   showRow.append(demo);
-  welcome.append(showRow, el('p', 'relay-text', { text: copy.receiveLead }));
   root.append(welcome);
   const alert = el('p', 'relay-error', { role: 'alert', hidden: !error, text: error || '' });
 
@@ -443,18 +460,18 @@ function renderReceive({ meta = null, error = null } = {}) {
   pickBox.append(el('h3', 'relay-heading', { text: copy.saveFromLineTitle }));
   const steps = el('ol', 'relay-steps');
   for (const s of copy.saveFromLine) steps.append(el('li', 'relay-text', { text: s }));
-  pickBox.append(steps, el('p', 'relay-note', { text: copy.saveFromLineNote }));
+  pickBox.append(steps);
   const pick = el('label', 'btn btn-primary btn-center relay-pick');
   const input = el('input', 'visually-hidden', { type: 'file', accept: 'image/*' });
   const pickText = el('span', 'btn-label', { text: copy.receivePick });
   pick.append(input, pickText);
   const status = el('p', 'relay-status relay-text', { role: 'status', 'aria-live': 'polite' });
-  pickBox.append(pick, status);
+  pickBox.append(pick, status, el('p', 'relay-note', { text: copy.saveFromLineNote }));
 
   // Step 2: whose turn, the sheet so far, one button to open the camera.
   const turnBox = el('section', 'relay-step-box', { hidden: true });
 
-  root.append(alert, resumeCard, pickBox, turnBox);
+  root.append(alert, resumeCard, pickBox, turnBox, showRow, el('p', 'relay-text', { text: copy.receiveLead }));
   body.replaceChildren(root);
   refreshResume();
 
@@ -485,7 +502,7 @@ function renderReceive({ meta = null, error = null } = {}) {
     if (res.complete) {
       relay = newRelay(res.frame, null, { cells: res.cells, labels: meta.labels, looks: meta.looks });
       app.mode = 'relay';
-      openEditor({ frame: relay.frame, cells: relay.cells, labels: relay.labels, looks: relay.looks });
+      openEditor({ frame: relay.frame, cells: relay.cells, labels: relay.labels, looks: relay.looks, clips: [] });
       return;
     }
     const L = computeLayout(res.frame.layout);
@@ -560,7 +577,9 @@ function checkHash() {
   // to the screen before it does not reopen the receive screen through hashchange.
   const url = location.href;
   history.replaceState(history.state, '', location.pathname + location.search);
+  arrivalLink = url;
   show('receive');
+  arrivalLink = undefined;
   history.replaceState(history.state, '', url);
 }
 

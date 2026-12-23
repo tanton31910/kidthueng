@@ -151,6 +151,9 @@
   --edit-stage-min-h: 200px; /* on short phones the preview shrinks to this before buttons leave the screen */
   --edit-stage-bg: var(--surface);
   --edit-stage-pad: var(--space-3);
+  --scroll-hint-h: 32px; /* the pill "drag up to see the lower photos" over a tall strip */
+  --scroll-hint-bg: var(--secondary);
+  --scroll-hint-color: var(--on-secondary);
   --edit-sheet-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
   --edit-select-outline: 2px dashed var(--selected); /* around the chosen sticker */
   --edit-handle-size: 48px; /* the round delete and turn handles on the chosen sticker */
@@ -437,7 +440,8 @@ html ::placeholder {
   color: var(--text-soft);
   opacity: 1;
 }
-html .cam-chip[aria-pressed="true"] {
+html .cam-chip[aria-pressed="true"],
+html .chip[aria-pressed="true"] {
   background: var(--text);
   color: var(--bg);
 }

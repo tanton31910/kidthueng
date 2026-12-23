@@ -18,7 +18,7 @@ const MARKERS = [
   ['line', /\bLine\/\d/],
   ['instagram', /\bInstagram[ /]\d/],
   ['facebook', /\bFBAN\/|\bFBAV\/|\bFB_IAB\/|\bFB4A\b|\bFBIOS\b|\bMessengerForiOS\b|\bMessengerLiteForiOS\b/],
-  ['tiktok', /\bmusical_ly|\bBytedanceWebview\b|\btrill_\d|\bTikTok[ /]\d|\bcom\.zhiliaoapp\.musically/],
+  ['tiktok', /\bmusical_ly|\bBytedanceWebview\b|\bTTWebView\b|\bAppName\/(trill|musical_ly|ultralite)\b|\btrill_\d|\bTikTok[ /]\d|\bcom\.zhiliaoapp\.musically/],
 ];
 
 /** Which app's built-in browser this is, or null for a real browser. */

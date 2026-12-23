@@ -13,7 +13,10 @@
 // Margins on relay sheets are 56 px so the baton image (Task 7) has room for corner marks.
 
 export const TOGETHER_LAYOUTS = Object.freeze(['strip4', 'grid2x2', 'strip3', 'grid2x3', 'polaroid']);
-export const RELAY_LAYOUTS = Object.freeze(['relay2x4', 'relay2x2', 'relay3x2', 'relay4x2', 'relay4x1']);
+export const RELAY_LAYOUTS = Object.freeze([
+  'relay2x4', 'relay2x2', 'relay3x2', 'relay4x2', 'relay4x1',
+  'relay2x1', 'relay2x3', 'relay3x1', 'relay3x3',
+]);
 export const LAYOUT_IDS = Object.freeze([...TOGETHER_LAYOUTS, ...RELAY_LAYOUTS]);
 
 const LABEL_GAP = 12; // between a person's last photo and their label
@@ -119,6 +122,12 @@ const BUILDERS = {
   relay3x2: () => relayColumns(3, 2, { width: 1800, height: 2400, colGap: 34, cellH: 940, rowGap: 24 }), // 540x940 (about 9:16)
   relay4x2: () => relayColumns(4, 2, { width: 1800, height: 1960, colGap: 24, cellH: 716, rowGap: 20 }), // 404x716 (about 9:16)
   relay4x1: relayGrid4, // 724x884
+  // Added 23 Dec 2569 for more choice per head count. Each was read back from a shrunken baton picture
+  // (long side 800) before it shipped; sheets are never wider than tall, or the picker card squashes them.
+  relay2x1: () => relayColumns(2, 1, { width: 1600, height: 1840, colGap: 40, cellH: 1290, rowGap: 24 }), // 724x1290 (about 9:16)
+  relay2x3: () => relayColumns(2, 3, { width: 1400, height: 2400, colGap: 40, cellH: 624, rowGap: 24 }), // 624x624 (square)
+  relay3x1: () => relayColumns(3, 1, { width: 1800, height: 1800, colGap: 34, cellH: 1200, rowGap: 24 }), // 540x1200
+  relay3x3: () => relayColumns(3, 3, { width: 1800, height: 2400, colGap: 34, cellH: 620, rowGap: 24 }), // 540x620
 };
 
 const INFO = {
@@ -132,6 +141,10 @@ const INFO = {
   relay3x2: { kind: 'relay', people: 3, perPerson: 2 },
   relay4x2: { kind: 'relay', people: 4, perPerson: 2 },
   relay4x1: { kind: 'relay', people: 4, perPerson: 1 },
+  relay2x1: { kind: 'relay', people: 2, perPerson: 1 },
+  relay2x3: { kind: 'relay', people: 2, perPerson: 3 },
+  relay3x1: { kind: 'relay', people: 3, perPerson: 1 },
+  relay3x3: { kind: 'relay', people: 3, perPerson: 3 },
 };
 
 /** Basic facts about a layout without computing rects: {id, kind, people, perPerson, slots}. */

@@ -377,7 +377,8 @@ export function personTagText(person) {
  * a tag คนที่ 1 to 4 in each person's colour at the top left of each person's first slot, so everyone sees
  * which slots are theirs; the waiting slots also get a dashed edge in that colour (drawEmptySlot). The tag is
  * a little tilted pill coloured in by hand, the words in the gel hand. Only while the sheet is still waiting
- * (o.emptyText): the finished sheet has names, not numbers.
+ * (o.emptyText), and only on a slot with no photo yet: a tag drawn over a photo travels inside the baton
+ * picture's crop and would stay on the finished sheet, which has names, not numbers.
  */
 export function drawTurnTags(ctx, frame, L, o) {
   if (!o.emptyText || L.kind !== 'relay') return;
@@ -389,8 +390,8 @@ export function drawTurnTags(ctx, frame, L, o) {
     const colour = personColour(th, slot);
     if (!colour) return;
     const s = Math.min(slot.w, slot.h);
-    const filled = !o.filled || o.filled[i] !== false;
-    const h = Math.round(s * (filled ? 0.13 : 0.16));
+    if (o.filled && o.filled[i] !== false) return;
+    const h = Math.round(s * 0.16);
     const w = Math.round(h * 3.3);
     const x = slot.x + Math.round(s * 0.05);
     const y = slot.y + Math.round(s * 0.05);

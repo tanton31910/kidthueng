@@ -18,35 +18,11 @@ import copy from '../../js/copy.js';
 import { frameDrawing, curve } from './draw.js';
 import { sparkPts, hash } from './pen.js';
 
-/** Point at a fraction of a slot. */
-const at = (s, fx, fy) => [s.x + s.w * fx, s.y + s.h * fy];
-const year = (o) => copy.frameWords.year[o.era === 'BE' ? 'BE' : 'CE'];
-
-/** The orange date stamp of a 2000s digital camera: 'YY MM DD in the photo's corner (follows the era). */
-function dateStamp(o) {
-  if (!o.showDate) return '';
-  const d = o.date;
-  const y = (d.getFullYear() + (o.era === 'BE' ? 543 : 0)) % 100;
-  const two = (n) => String(n).padStart(2, '0');
-  return `'${two(y)} ${two(d.getMonth() + 1)} ${two(d.getDate())}`;
-}
-
-/** A spark (four-arm star) drawn as a single hand line, centre (x, y), radius r. */
-function spark(a, x, y, r, rot = 0, w = 8, c = 'g') {
-  a.line(sparkPts(x, y, r, rot), { w, c });
-}
-
-/** Short curly confetti strokes; each entry [x, y, length, angle, role]. */
-function confetti(a, list) {
-  for (const [x, y, len, ang, c = 'g'] of list) {
-    const r = (ang * Math.PI) / 180;
-    const dx = Math.cos(r) * len;
-    const dy = Math.sin(r) * len;
-    const nx = -dy * 0.18;
-    const ny = dx * 0.18;
-    a.line([[x - dx / 2, y - dy / 2], [x - dx / 6 + nx, y - dy / 6 + ny], [x + dx / 6 - nx, y + dy / 6 - ny], [x + dx / 2, y + dy / 2]], { w: 7, c });
-  }
-}
+import { at, year, dateStamp, spark, confetti } from './kit.js';
+// More relay frames (23 Dec 2569), one file per pack so each can grow on its own.
+import relayChristmas, { withWhole } from './relay-christmas.js';
+import relayNewyear from './relay-newyear.js';
+import relayEveryday from './relay-everyday.js';
 
 const ART = {};
 
@@ -173,31 +149,44 @@ ART['xmas-gifts'] = frameDrawing((a, L) => {
 });
 
 // Two homes, one string between them: antlers on one side, a Santa hat on the other.
-ART['xmas-relay-2x4'] = frameDrawing((a, L) => {
+const firstsOfTwo = (L) => {
   const first0 = L.slots.find((s) => s.person === 0);
   const first1 = L.slots.find((s) => s.person === 1);
-  a.doodle('antlers', { x: first0.x + first0.w * 0.5, y: first0.y + first0.h * 0.24, h: first0.h * 0.32, anchor: 'bottom', rot: -4 });
-  spark(a, first0.x + first0.w * 0.86, first0.y + first0.h * 0.14, 26, 10, 8);
-  a.doodle('hat', { x: first1.x + first1.w * 0.52, y: first1.y + first1.h * 0.2, w: first1.w * 0.3, rot: 9, anchor: 'bottom' });
-  const mid = (first0.x + first0.w + first1.x) / 2;
   const lastRow = L.slots.filter((s) => s.person === 0).pop();
-  const yEnd = lastRow.y + lastRow.h;
-  const string = curve([[mid, first0.y - 20], [mid - 8, 300], [mid + 9, 620], [mid - 7, 860], [mid, 1000], [mid + 8, 1300], [mid - 9, 1600], [mid + 4, 1850], [mid, yEnd]], 10);
-  a.line(string, { w: 6 });
-  a.doodle('heartFill', { x: mid, y: (first0.y + yEnd) / 2 + 20, w: 104, rot: -8 });
-  spark(a, first0.x - 4, first0.y + first0.h * 1.5, 18, 10, 6);
-  spark(a, first1.x + first1.w + 4, yEnd - 180, 22, -6);
-  a.doodle('flake', { x: first1.x + first1.w - 10, y: first1.y + first1.h * 2.1, w: 50, rot: 14 });
-});
+  return { first0, first1, mid: (first0.x + first0.w + first1.x) / 2, yEnd: lastRow.y + lastRow.h };
+};
+// The doodles stand at the same spot on the waiting sheet and on the finished one: whatever is drawn over a
+// photo travels inside the baton picture's crop, so a doodle that moved between the two would show twice.
+ART['xmas-relay-2x4'] = withWhole(
+  (a, L) => {
+    const { first0, first1, mid, yEnd } = firstsOfTwo(L);
+    a.doodle('antlers', { x: first0.x + first0.w * 0.5, y: first0.y + first0.h * 0.24, h: first0.h * 0.32, anchor: 'bottom', rot: -4 });
+    spark(a, first0.x + first0.w * 0.86, first0.y + first0.h * 0.14, 26, 10, 8);
+    a.doodle('hat', { x: first1.x + first1.w * 0.52, y: first1.y + first1.h * 0.22, w: first1.w * 0.3, rot: 9, anchor: 'bottom' });
+    const string = curve([[mid, first0.y - 20], [mid - 8, 300], [mid + 9, 620], [mid - 7, 860], [mid, 1000], [mid + 8, 1300], [mid - 9, 1600], [mid + 4, 1850], [mid, yEnd]], 10);
+    a.line(string, { w: 6 });
+    spark(a, first0.x - 4, first0.y + first0.h * 1.5, 18, 10, 6);
+    spark(a, first1.x + first1.w + 4, yEnd - 180, 22, -6);
+    a.doodle('flake', { x: first1.x + first1.w - 36, y: first1.y + first1.h * 2.35, w: 50, rot: 14 });
+  },
+  // The heart hangs across the four middle photos, so it shows once all four are in.
+  [(a, L) => {
+    const { first0, mid, yEnd } = firstsOfTwo(L);
+    a.doodle('heartFill', { x: mid, y: (first0.y + yEnd) / 2 + 20, w: 104, rot: -8 });
+  }, [1, 2, 5, 6]],
+);
 
 // Naughty or nice: a halo, devil horns, antlers and a Santa hat, one each.
+// Everyone wears theirs in the middle. (The turn tag is drawn only on a photo slot that is still empty, and
+// art over an empty slot is hidden, so the two never meet.)
 ART['xmas-relay-4x1'] = frameDrawing((a, L) => {
+  const at4 = { halo: 0.5, spark: [0.82, 0.05], horns: 0.5, hornsW: 0.5, antlers: 0.5 };
   const [p0, p1, p2, p3] = L.slots;
-  a.doodle('halo', { x: p0.x + p0.w * 0.5, y: p0.y + p0.h * 0.07, w: p0.w * 0.38, rot: -4 });
-  spark(a, ...at(p0, 0.82, 0.05), 20, 10, 7);
-  a.doodle('horns', { x: p1.x + p1.w * 0.5, y: p1.y + p1.h * 0.11, w: p1.w * 0.5, rot: 5 });
+  a.doodle('halo', { x: p0.x + p0.w * at4.halo, y: p0.y + p0.h * 0.072, w: p0.w * 0.38, rot: -4 });
+  spark(a, ...at(p0, ...at4.spark), 20, 10, 7);
+  a.doodle('horns', { x: p1.x + p1.w * at4.horns, y: p1.y + p1.h * 0.11, w: p1.w * at4.hornsW, rot: 5 });
   // Persons 3 and 4 sit right under the name labels of 1 and 2, so their doodles start inside the photo.
-  a.doodle('antlers', { x: p2.x + p2.w * 0.5, y: p2.y + p2.h * 0.245, h: p2.h * 0.22, anchor: 'bottom', rot: 3 });
+  a.doodle('antlers', { x: p2.x + p2.w * at4.antlers, y: p2.y + p2.h * 0.245, h: p2.h * 0.22, anchor: 'bottom', rot: 3 });
   a.doodle('hat', { x: p3.x + p3.w * 0.52, y: p3.y + p3.h * 0.09, w: p3.w * 0.4, rot: 11 });
   // The sparks sit in the gap between the two top photos: the gap between the rows is the label band.
   const cx = (p0.x + p0.w + p1.x) / 2;
@@ -300,8 +289,9 @@ ART['ny-countdown'] = frameDrawing((a, L) => {
 ART['ny-relay-3x2'] = frameDrawing((a, L) => {
   const firsts = [0, 1, 2].map((p) => L.slots.find((s) => s.person === p));
   const rots = [-10, 8, -4];
-  const xs = [0.48, 0.55, 0.45];
-  firsts.forEach((s, i) => a.doodle('partyHat', { x: s.x + s.w * xs[i], y: s.y + s.h * 0.07, h: s.h * 0.2, rot: rots[i], roles: { m: i === 1 ? 's' : 'm' } }));
+  // Wholly inside each photo (nothing left floating over an empty one) and right of the turn tag.
+  const xs = [0.66, 0.69, 0.64];
+  firsts.forEach((s, i) => a.doodle('partyHat', { x: s.x + s.w * xs[i], y: s.y + s.h * 0.115, h: s.h * 0.2, rot: rots[i], roles: { m: i === 1 ? 's' : 'm' } }));
   const lows = [0, 1, 2].map((p) => L.slots.filter((s) => s.person === p).pop());
   const g1 = (firsts[0].x + firsts[0].w + firsts[1].x) / 2;
   const g2 = (firsts[1].x + firsts[1].w + firsts[2].x) / 2;
@@ -315,38 +305,55 @@ ART['ny-relay-3x2'] = frameDrawing((a, L) => {
     [24, rowGap + 120, 26, 95, 's'],
     [L.width - 26, 700, 28, 80, 'g'],
   ]);
-  a.doodle('burst', { x: lows[2].x + lows[2].w - 20, y: lows[2].y + lows[2].h - 30, w: 120, rot: 6 });
-  a.doodle('burst', { x: lows[0].x + 30, y: lows[0].y + lows[0].h - 40, w: 100, rot: -14 });
+  a.doodle('burst', { x: lows[2].x + lows[2].w - 74, y: lows[2].y + lows[2].h - 76, w: 110, rot: 6 });
+  a.doodle('burst', { x: lows[0].x + 30, y: lows[0].y + lows[0].h - 58, w: 100, rot: -14 });
   spark(a, g2, rowGap, 22, 8);
 });
 
 // Four homes under one night sky of fireworks.
-ART['ny-relay-4x2'] = frameDrawing((a, L) => {
+const nightSky = (L) => {
   const tops = [0, 1, 2, 3].map((p) => L.slots.find((s) => s.person === p));
   const lows = [0, 1, 2, 3].map((p) => L.slots.filter((s) => s.person === p).pop());
   const gx = (i) => (tops[i].x + tops[i].w + tops[i + 1].x) / 2;
   const rowGap = (tops[0].y + tops[0].h + lows[0].y) / 2;
-  a.doodle('fire', { x: gx(1), y: rowGap, w: 270, rot: 10 });
-  a.doodle('fireB', { x: gx(0), y: tops[0].y + 40, w: 200, rot: -10 });
-  a.doodle('fireC', { x: tops[1].x + tops[1].w * 0.5, y: tops[1].y - 8, w: 150, rot: 18 });
-  a.doodle('fireB', { x: gx(2), y: tops[2].y + 70, w: 190, rot: 24 });
-  a.doodle('fireC', { x: gx(0), y: lows[0].y + lows[0].h * 0.45, w: 130, rot: -30 });
-  a.doodle('fireC', { x: gx(2), y: lows[2].y + lows[2].h * 0.55, w: 120, rot: 50 });
-  // The bottom bursts stay above the name labels under the photos.
-  a.doodle('burst', { x: tops[3].x + tops[3].w - 26, y: lows[3].y + lows[3].h - 72, w: 124, rot: 0 });
-  a.doodle('burst', { x: lows[0].x + 24, y: lows[0].y + lows[0].h - 52, w: 100, rot: 14 });
-  a.doodle('fire', { x: tops[3].x + tops[3].w - 30, y: tops[3].y + 36, w: 160, rot: 30 });
-  confetti(a, [
-    [gx(0), rowGap, 26, 80, 's'],
-    [gx(2), rowGap + 10, 24, 100, 'm'],
-    [gx(0) + 2, 1300, 28, 70, 'g'],
-    [gx(2), 1150, 22, 95, 's'],
-    [26, 900, 26, 85, 'g'],
-  ]);
-  spark(a, tops[1].x + tops[1].w * 0.2, tops[1].y + 40, 24, 8, 8);
-  spark(a, gx(1), tops[1].y + 150, 16, -6, 6);
-  spark(a, lows[1].x + lows[1].w * 0.86, lows[1].y + lows[1].h * 0.92, 22, 12, 8);
-});
+  return { tops, lows, gx, rowGap };
+};
+ART['ny-relay-4x2'] = withWhole(
+  (a, L) => {
+    const { tops, lows, gx, rowGap } = nightSky(L);
+    // Every small burst stays inside one photo (right of the turn tags, clear of faces): on a waiting sheet it is
+    // there whole or not at all, and the top edge of the sheet cuts none of them.
+    a.doodle('fireB', { x: tops[0].x + tops[0].w - 86, y: tops[0].y + 84, w: 150, rot: -10 });
+    a.doodle('fireC', { x: tops[1].x + tops[1].w * 0.76, y: tops[1].y + 84, w: 140, rot: 18 });
+    a.doodle('fireB', { x: tops[2].x + tops[2].w - 88, y: tops[2].y + 88, w: 150, rot: 24 });
+    a.doodle('fire', { x: tops[3].x + tops[3].w - 88, y: tops[3].y + 88, w: 150, rot: 30 });
+    a.doodle('fireC', { x: lows[0].x + 82, y: lows[0].y + 86, w: 126, rot: -30 });
+    a.doodle('fireC', { x: lows[2].x + lows[2].w - 80, y: lows[2].y + 92, w: 120, rot: 50 });
+    // The bottom bursts stay above the name labels under the photos.
+    a.doodle('burst', { x: lows[3].x + lows[3].w - 74, y: lows[3].y + lows[3].h - 76, w: 116, rot: 0 });
+    a.doodle('burst', { x: lows[0].x + 24, y: lows[0].y + lows[0].h - 58, w: 100, rot: 14 });
+    confetti(a, [
+      [gx(0), rowGap, 26, 80, 's'],
+      [gx(0) + 2, 1300, 28, 70, 'g'],
+      [26, 900, 26, 85, 'g'],
+    ]);
+    spark(a, tops[1].x + tops[1].w * 0.16, tops[1].y + 140, 24, 8, 8);
+    spark(a, lows[1].x + lows[1].w * 0.86, lows[1].y + lows[1].h * 0.92, 22, 12, 8);
+  },
+  // The big burst opens where four photos of persons 2 and 3 meet.
+  [(a, L) => {
+    const { tops, gx, rowGap } = nightSky(L);
+    a.doodle('fire', { x: gx(1), y: rowGap, w: 270, rot: 10 });
+    spark(a, gx(1), tops[1].y + 150, 16, -6, 6);
+  }, [2, 3, 4, 5]],
+  [(a, L) => {
+    const { gx, rowGap } = nightSky(L);
+    confetti(a, [
+      [gx(2), rowGap + 10, 24, 100, 'm'],
+      [gx(2), 1150, 22, 95, 's'],
+    ]);
+  }, [4, 5, 6, 7]],
+);
 
 // ------------------------------------------------------------------ everyday
 
@@ -358,7 +365,7 @@ ART['day-gems'] = frameDrawing((a, L) => {
   spark(a, s0.x + s0.w * 0.94, s0.y + s0.h * 0.26, 12, -4, 6);
   a.doodle('gemTall', { x: s1.x + s1.w - 12, y: s1.y + s1.h * 0.56, h: 120, rot: 10 });
   a.doodle('crown', { x: s2.x + s2.w * 0.5, y: s2.y + s2.h * 0.1, w: s2.w * 0.2, rot: -6 });
-  a.beads(curve([[s3.x - 16, s3.y + s3.h * 0.6], [s3.x + s3.w * 0.12, s3.y + s3.h * 0.9], [s3.x + s3.w * 0.32, s3.y + s3.h + 14]]), { r: 9, step: 23, c: 'w', shine: 'p' });
+  a.beads(curve([[s3.x - 16, s3.y + s3.h * 0.6], [s3.x + s3.w * 0.12, s3.y + s3.h * 0.9], [s3.x + s3.w * 0.32, s3.y + s3.h + 14]]), { r: 9, step: 23, c: 'w', shine: 'h' });
   a.doodle('bowGloss', { x: s3.x + s3.w - 30, y: s3.y + 26, w: 120, rot: 14 });
   spark(a, s3.x + s3.w * 0.1, s3.y + s3.h * 0.12, 20, -10);
   spark(a, s2.x + 4, s2.y + s2.h * 0.85, 16, 6, 6);
@@ -452,8 +459,12 @@ ART['day-pastel-relay'] = frameDrawing((a, L) => {
   a.doodle('cup', { x: cupA.x, y: cupA.y, h: 92, rot: -150 });
   a.doodle('cup', { x: cupB.x, y: cupB.y, h: 92, rot: 150 });
   const mid = (first0.x + first0.w + first1.x) / 2;
-  a.line(curve([[cupA.x + 26, cupA.y - 22], [cupA.x + 60, cupA.y - 10], [mid, first0.y + first0.h * 0.17], [cupB.x - 60, cupB.y - 12], [cupB.x - 26, cupB.y - 22]], 8), { w: 4 });
-  a.doodle('heartFill', { x: mid, y: first0.y + first0.h * 0.17 + 40, w: 58, rot: 8 });
+  // Two halves that meet low in the gap: the first one never reaches the other person's photo, so it is still
+  // there, with its heart, while that photo is empty.
+  const dip = first0.y + first0.h * 0.17;
+  a.line(curve([[cupA.x + 26, cupA.y - 22], [cupA.x + 60, cupA.y - 10], [mid - 16, dip - 46], [mid, dip]], 8), { w: 4 });
+  a.line(curve([[mid, dip], [mid + 16, dip - 46], [cupB.x - 60, cupB.y - 12], [cupB.x - 26, cupB.y - 22]], 8), { w: 4 });
+  a.doodle('heartDot', { x: mid - 7, y: dip + 22, w: 46, rot: 8 });
   const low0 = L.slots.filter((s) => s.person === 0).pop();
   const low1 = L.slots.filter((s) => s.person === 1).pop();
   a.doodle('heart', { x: low0.x + 40, y: low0.y + low0.h - 40, w: 60, rot: -12 });
@@ -473,8 +484,10 @@ ART['day-home-relay'] = frameDrawing((a, L) => {
   a.dashed(curve([[24, cy + 4], [400, cy - 3], [cx, cy]], 10), { w: 7, c: 'm' });
   a.dashed(curve([[cx, cy], [1200, cy + 3], [L.width - 24, cy - 2]], 10), { w: 7, c: 'm' });
   a.over();
-  a.doodle('house', { x: p0.x + 34, y: p0.y + 30, w: 130, rot: -8 });
-  a.doodle('house', { x: p1.x + p1.w - 30, y: p1.y + 34, w: 118, rot: 7, flip: true });
+  // The first house keeps out of the turn tag's corner. The second stands wholly in its photo, so no curl of
+  // smoke is left floating over it while it is empty.
+  a.doodle('house', { x: p0.x + 40, y: p0.y + p0.h - 104, w: 124, rot: -8 });
+  a.doodle('house', { x: p1.x + p1.w - 72, y: p1.y + 92, w: 118, rot: 7, flip: true });
   // The lower houses stand clear of the name labels under their photos (a house is taller than wide).
   a.doodle('house', { x: p2.x + 40, y: p2.y + p2.h - 104, w: 124, rot: 4 });
   a.doodle('house', { x: p3.x + p3.w - 40, y: p3.y + p3.h - 100, w: 112, rot: -6, flip: true });
@@ -482,6 +495,8 @@ ART['day-home-relay'] = frameDrawing((a, L) => {
   a.doodle('heartFill', { x: cx, y: p2.y + p2.h * 0.44, w: 60, rot: -6 });
   spark(a, p1.x + p1.w * 0.7, p1.y + 40, 16, 8, 6);
 });
+
+Object.assign(ART, relayChristmas, relayNewyear, relayEveryday);
 
 /** Frame ids that have art here. */
 export const FRAME_ART_IDS = Object.freeze(Object.keys(ART));

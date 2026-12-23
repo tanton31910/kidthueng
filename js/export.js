@@ -149,7 +149,11 @@ function renderExport(detail) {
       outcome = 'failed';
     }
     if (token !== view.token) return;
-    if (outcome === 'cancelled') return; // the person closed the share sheet: nothing to say
+    if (outcome === 'cancelled') {
+      // The person closed the share sheet: nothing was kept, so say so and what to tap.
+      say(kind === 'sheet' ? copy.exportSaveCancelled : copy.exportStoryCancelled);
+      return;
+    }
     if (outcome === 'shared') {
       say(copy.exportShared);
       return;

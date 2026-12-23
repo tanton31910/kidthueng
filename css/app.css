@@ -320,11 +320,18 @@ button {
   box-shadow: var(--ring-selected);
 }
 
+/* previews arrive a few per frame (main.js): hold their place so names do not jump under a finger */
+.frame-card:not(:has(> canvas))::before {
+  content: "";
+  height: var(--thumb-height);
+}
+
 .frame-thumb {
   display: block;
   max-width: 100%;
   height: var(--thumb-height);
   width: auto;
+  object-fit: contain; /* a sheet wider than the card keeps its shape instead of being squashed */
   border-radius: var(--radius-thumb);
   box-shadow: var(--shadow-thumb);
 }
@@ -478,7 +485,8 @@ html:has([data-screen="camera"]:not([hidden]) .cam:is([data-state="ready"], [dat
 
 .cam-link-field,
 .clip-link-field,
-.export-link-field {
+.export-link-field,
+.inapp-link-field {
   width: 100%;
   min-height: var(--tap);
   padding: 0 var(--space-3);
@@ -679,6 +687,27 @@ section[data-screen="edit"] > .screen-body {
   box-shadow: var(--edit-sheet-shadow);
 }
 
+/* "drag up to see the lower photos": pinned to the bottom of the box over the sheet; the negative
+   margin keeps it from adding scroll height, and fingers go through it to the sheet */
+.editor-scroll-hint {
+  position: sticky;
+  bottom: 0;
+  width: max-content;
+  max-width: 100%;
+  height: var(--scroll-hint-h);
+  margin: calc(-1 * (var(--scroll-hint-h) + var(--space-2))) auto 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-chip);
+  background: var(--scroll-hint-bg);
+  box-shadow: var(--shadow-thumb);
+  color: var(--scroll-hint-color);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  line-height: var(--scroll-hint-h);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .editor-canvas {
   display: block;
   width: 100%;
@@ -820,6 +849,8 @@ section[data-screen="edit"] > .screen-body {
 
 .tray-sticker {
   display: grid;
+  /* one cell the size of the tile: without it the art sets the row and spills onto the tile below */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-width: var(--tap-min);
   height: var(--tray-item);
@@ -836,8 +867,10 @@ section[data-screen="edit"] > .screen-body {
 
 .tray-art {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -1065,6 +1098,12 @@ section[data-screen="edit"] > .screen-body {
   gap: var(--space-3);
 }
 
+/* These two are scrolled to (js/relay.js): stop below the sticky top bar, not under it. */
+.relay-step-box,
+.relay-send {
+  scroll-margin-top: calc(var(--bar-min) + var(--space-3));
+}
+
 .relay-steps {
   display: flex;
   flex-direction: column;
@@ -1265,10 +1304,6 @@ section[data-screen="edit"] > .screen-body {
   font-weight: var(--weight-bold);
   line-height: var(--leading-body);
   color: var(--step-color);
-}
-
-.screen-step {
-  padding: 0 var(--pad);
 }
 
 .cam-step {
@@ -1485,4 +1520,124 @@ section[data-screen="edit"] > .screen-body {
   width: var(--guide-mark);
   height: var(--guide-mark);
   color: var(--guide-mark-color);
+}
+
+/* ---------- opened inside an app's browser (js/open-out.js): the way out ---------- */
+
+.inapp-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--relay-card-bg);
+  text-align: center;
+}
+
+/* compact buttons (still a full finger tall), so the box leaves room for the two main buttons */
+html .inapp-help .btn {
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-3);
+}
+
+html .inapp-help .btn-label {
+  font-size: var(--text-body);
+}
+
+.inapp-title {
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.inapp-note {
+  text-wrap: balance;
+  font-size: var(--text-small);
+  line-height: var(--leading-tight);
+}
+
+/* the line under the open button, and the warning just above ลองถ่ายในนี้เลย */
+.cam-still,
+.cam-warn {
+  text-align: center;
+  text-wrap: balance;
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+}
+
+/* the warning belongs to the button under it */
+.cam-panel-actions .cam-warn {
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.cam-steps,
+.clip-steps,
+.export-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  list-style: decimal;
+  text-align: left;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+/* Home with the box: the pitch steps aside and the page sits tighter, so both main buttons still show
+   in the first 667 px of an iPhone SE. With an unfinished relay on the phone the box steps aside instead:
+   those photos exist only in this browser, so this is not the moment to send the person elsewhere. */
+.screen-home:has(> [data-inapp-home]:not([hidden])) {
+  gap: var(--space-3);
+  padding-top: max(var(--space-4), env(safe-area-inset-top));
+}
+
+.screen-home:has(> [data-inapp-home]:not([hidden])) .home-pitch,
+.screen-home:has(> .resume-card:not([hidden])) > [data-inapp-home] {
+  display: none;
+}
+
+/* On a 375 px phone the fourth choice (4 คน) dropped to a second row by a few pixels. */
+@media (max-width: 389px) {
+  .people-filter-row .chip {
+    padding: 0 var(--space-3);
+  }
+}
+
+/* ---------- the clip in a finished relay (js/clip.js): right under the send-back button ---------- */
+
+/* บันทึกคลิป stays on the first screen: the video takes what is left of a small phone, at most 40% of a tall one. */
+.clip-relay {
+  --clip-relay-video-h: clamp(160px, calc(100svh - 448px), 40svh);
+  gap: var(--space-3);
+}
+
+.clip-relay .clip-video {
+  max-height: var(--clip-relay-video-h);
+}
+
+/* Room for the video while it is made, so the photo buttons under the box do not jump when it arrives;
+   a plain card stands where the video will play. */
+.clip-relay[data-state='making'] {
+  min-height: calc(var(--clip-relay-video-h) + 184px);
+}
+
+.clip-relay[data-state='making']::after {
+  content: '';
+  width: calc(var(--clip-relay-video-h) * 0.65);
+  max-width: 100%;
+  height: var(--clip-relay-video-h);
+  margin: 0 auto;
+  border-radius: var(--radius-thumb);
+  background: var(--relay-card-bg);
+}
+
+/* With the video playing, "คลิปเสร็จแล้ว" is said to screen readers only. */
+.clip-relay[data-state='ready'] > .clip-heading + .clip-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

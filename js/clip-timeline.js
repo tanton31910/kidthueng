@@ -1,0 +1,44 @@
+// Timing of the finished relay's clip (js/clip.js, motion: 'relay'). Pure and DOM-free (unit-tested in Node).
+//
+// Only the last person's cells have a clip: the others arrive as still photos in the baton picture. So the
+// video is: each still photo fades into its cell, one at a time in slot order (slots are listed person by
+// person, so this is shooting order); then the cells with a clip appear and play it `loops` times; then a
+// settle beat on the finished sheet. Without any clip the beat is twice as long.
+// All numbers are video frames.
+
+/** Longest relay video in seconds (together mode keeps clip.js MAX_SECONDS). */
+export const RELAY_MAX_SECONDS = 9;
+/** A photo takes this many frames to fade into its cell. */
+export const POP_FRAMES = 6;
+/** The finished sheet stays this long at the end. */
+export const SETTLE_FRAMES = 12;
+/** The whole sheet grows a little and comes back over the first frames of that beat. */
+export const BOUNCE_FRAMES = 8;
+export const BOUNCE = 0.025;
+
+/**
+ * @param {object} o
+ * @param {Array} o.stills  per slot, truthy for a photo that fades in (null for a cell with a clip)
+ * @param {number} o.longest  frames of the longest clip, 0 when there is none
+ * @param {number} o.fps
+ * @param {number} o.loops  times each clip plays
+ * @returns {{appear: Map<number, number>, arrive: number, play: number, settle: number, total: number}}
+ *   appear: slot index -> first frame of its fade. arrive: the frame where the clips start.
+ */
+export function relayTimeline({ stills, longest, fps, loops }) {
+  const order = stills.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
+  const n = order.length;
+  const stagger = n ? Math.max(4, Math.min(8, Math.floor(24 / n))) : 0;
+  const arrive = n ? (n - 1) * stagger + POP_FRAMES : 0;
+  const play = longest * loops;
+  const settle = play ? SETTLE_FRAMES : SETTLE_FRAMES * 2;
+  const total = Math.min(arrive + play + settle, Math.floor(RELAY_MAX_SECONDS * fps));
+  return { appear: new Map(order.map((slot, k) => [slot, k * stagger])), arrive, play, settle, total };
+}
+
+/**
+ * How solid an arriving photo is, `frame` frames after it started (POP_FRAMES or more: fully). It keeps its
+ * full size all along: a received photo already has the frame's drawings on it, which would show doubled
+ * over the drawings above if the photo grew.
+ */
+export const fadeIn = (frame) => Math.max(0, Math.min(1, (frame + 1) / POP_FRAMES));

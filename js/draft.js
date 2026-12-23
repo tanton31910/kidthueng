@@ -12,7 +12,7 @@
 const DB_NAME = 'kidthueng';
 const STORE = 'drafts';
 const KEY = 'relay';
-const MAX_AGE_DAYS = 30;
+const MAX_AGE_DAYS = 7; // photos of an unfinished relay stay on the phone this long, then they are deleted
 const JPEG_QUALITY = 0.92;
 
 let dbPromise = null;
@@ -65,6 +65,22 @@ function toJpeg(src) {
 
 let queue = Promise.resolve();
 
+const isExpired = (record) => !(Date.now() - record.savedAt <= MAX_AGE_DAYS * 86400000);
+
+/** Deletes the stored relay when it is past MAX_AGE_DAYS; checked and deleted in one transaction, so a newer save is safe. */
+function dropExpired() {
+  queue = queue
+    .then(() =>
+      run('readwrite', (store) => {
+        const req = store.get(KEY);
+        req.onsuccess = () => {
+          if (req.result && isExpired(req.result)) store.delete(KEY);
+        };
+      }),
+    )
+    .catch(() => {});
+}
+
 /** Stores the relay as it is now. Resolves with {filled} (photos stored). */
 export function saveDraft({ frameId, personIndex, cells = [], labels = [], looks = [] }) {
   const job = queue.then(async () => {
@@ -83,7 +99,10 @@ export async function loadDraft() {
     await queue;
     const record = await run('readonly', (store) => store.get(KEY));
     if (!record || record.v !== 1 || typeof record.frameId !== 'string') return null;
-    if (Date.now() - record.savedAt > MAX_AGE_DAYS * 86400000) return null;
+    if (isExpired(record)) {
+      dropExpired();
+      return null;
+    }
     const cells = await Promise.all((record.cells || []).map((b) => (b ? createImageBitmap(b) : null)));
     if (!cells.some(Boolean)) return null;
     return { ...record, cells };
@@ -96,7 +115,8 @@ export async function hasDraft() {
   try {
     await queue;
     const record = await run('readonly', (store) => store.get(KEY));
-    return Boolean(record && record.v === 1 && Date.now() - record.savedAt <= MAX_AGE_DAYS * 86400000 && (record.cells || []).some(Boolean));
+    if (record && isExpired(record)) dropExpired();
+    return Boolean(record && record.v === 1 && !isExpired(record) && (record.cells || []).some(Boolean));
   } catch {
     return false;
   }

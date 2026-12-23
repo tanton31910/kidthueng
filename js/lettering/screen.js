@@ -13,9 +13,12 @@ const EM = GEL.metrics.em ?? 1.8;
 const NS = 'http://www.w3.org/2000/svg';
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
 
+/** Words the Thai word breaker splits in two but a reader takes as one: a heading never breaks inside. */
+const KEEP = /(ส่งต่อ)/;
+
 function words(text) {
-  if (segmenter) return Array.from(segmenter.segment(text), (s) => s.segment);
-  return text.split(/(\s+)/);
+  if (!segmenter) return text.split(/(\s+)/);
+  return text.split(KEEP).flatMap((part, i) => (i % 2 ? [part] : Array.from(segmenter.segment(part), (s) => s.segment)));
 }
 
 function rootVar(name) {
