@@ -477,7 +477,7 @@ export async function buildBatonImage({ frame, cells = [], meta }) {
 // ---------------------------------------------------------------------------------------------
 // Reader
 
-const QR_TRY_LONG_SIDE = 1600; // first QR search on a copy this size (fast); then at up to QR_RETRY_PIXELS
+const QR_TRY_LONG_SIDE = 1600; // first QR search on a copy at most this long (fast); a longer picture is then searched at up to QR_RETRY_PIXELS
 // A slot narrower than this in the picture is too small to give usable photos. 100 lets every frame
 // through when a chat app has shrunk the picture to 800 px on its long side, the booth's acceptance
 // size: the narrowest slot, four people with two photos each, is then 107 px wide. It was 110, which
@@ -488,6 +488,16 @@ const MAX_RESIDUAL = 0.45; // of a mark's side: worst allowed misfit of the corn
 // cannot freeze the page; the long side is capped too, for strips longer than a canvas can be.
 const QR_RETRY_PIXELS = 16e6;
 const QR_RETRY_LONG_SIDE = 16000;
+// Extra looks, in this order, at enlarged copies of a picture in which no code was found: one that a
+// chat app has shrunk, or a phone screenshot of the chat. At some sizes jsQR does not find a code as
+// it lies and does find it on a copy at another scale (measured 24 Dec 2569, notes/launch/STATUS.md,
+// "The reader's blind spots": a few pictures in every thousand between 750 and 1600 px on the long
+// side, with squares of the code from two to six pixels wide). No enlarged copy is larger than
+// QR_ENLARGE_PIXELS, so a small picture gets both looks, a phone screenshot one or two, and a
+// full-size photo from a recent phone none; no picture then has more pixels searched in all than the
+// largest photo already had (a copy 1600 px long and one of 16 million pixels).
+const QR_ENLARGE = [1.5, 1.75];
+const QR_ENLARGE_PIXELS = 7e6;
 let jsQRLoading = null;
 
 function loadJsQR() {
@@ -510,14 +520,34 @@ function pixels(src, sx, sy, sw, sh, scale = 1) {
   return { data, w, h };
 }
 
+/**
+ * The scales at which a picture of W x H is searched for the QR code, in order: a copy at most
+ * QR_TRY_LONG_SIDE long; then, for a longer picture, the picture itself or as much of it as
+ * QR_RETRY_PIXELS allows; then enlarged copies, as far as QR_ENLARGE_PIXELS allows.
+ */
+export function qrSearchScales(W, H) {
+  const long = Math.max(W, H);
+  const fits = (pixels) => Math.min(Math.sqrt(pixels / (W * H)), QR_RETRY_LONG_SIDE / long);
+  const first = Math.min(1, QR_TRY_LONG_SIDE / long);
+  const tries = [first];
+  const second = Math.min(1, fits(QR_RETRY_PIXELS));
+  if (second > first) tries.push(second);
+  const most = fits(QR_ENLARGE_PIXELS);
+  for (const k of QR_ENLARGE) {
+    const scale = Math.min(k, most);
+    // A copy hardly larger than the last one searched would only repeat it.
+    if (scale > tries[tries.length - 1] * 1.1) tries.push(scale);
+  }
+  return tries;
+}
+
 async function findQr(src, W, H) {
   const jsQR = await loadJsQR();
-  const tries = [];
-  const first = Math.min(1, QR_TRY_LONG_SIDE / Math.max(W, H));
-  tries.push(first);
-  const second = Math.min(1, Math.sqrt(QR_RETRY_PIXELS / (W * H)), QR_RETRY_LONG_SIDE / Math.max(W, H));
-  if (second > first) tries.push(second);
-  for (const scale of tries) {
+  let looked = false;
+  for (const scale of qrSearchScales(W, H)) {
+    // Each look holds the page for its whole length: let it draw and take a tap between two looks.
+    if (looked) await new Promise((resolve) => setTimeout(resolve, 0));
+    looked = true;
     const { data, w, h } = pixels(src, 0, 0, W, H, scale);
     const found = jsQR(data, w, h, { inversionAttempts: 'dontInvert' });
     if (found && found.data) {
