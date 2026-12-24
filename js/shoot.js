@@ -23,6 +23,19 @@
 // The camera body element carries data-state="idle|opening|inapp|error|ready|countdown|interrupted|review",
 // data-facing, data-mirrored and data-error for styles and tests.
 //
+// A web view that will not play video inside the page (an iPhone app that leaves its web view as it
+// comes; the viewer TikTok uses for links in chats is one, reported 24 Dec 2569): the phone puts the
+// camera in its own full-screen player, and closing that player pauses the video for good, so the
+// preview froze and all four photos were the same picture. Three guards:
+//   1. where ua.js inlineVideoBlocked() says so, the camera is never opened: the panel says the app
+//      cannot show the camera and offers the way to Safari, the link and photos from the phone
+//      (data-error "noinline"), with no "try here" button;
+//   2. if the phone's own player takes the camera video anyway and gives it back paused, the same panel
+//      shows as soon as that player closes, ua.js is told (noteNativePlayer), and the camera is not
+//      opened again in this page;
+//   3. a paused camera video is never photographed: the watchdog and the shutter treat it as a camera
+//      that stopped (the panel's button opens it again from a tap).
+//
 // Colour looks and หน้าใส go through js/filters.js (WebGL): the preview and the saved photo use the
 // same filter and settings, so the photo looks like the preview. A frame's forcedFilter locks the look.
 // หน้าใส has ใสน้อยลง/ใสขึ้น buttons (steps of SMOOTH_STEP) next to the slider, because a tap is easier
@@ -50,8 +63,8 @@ import { show, app, currentScreen } from './main.js';
 import { getFrame } from './packs/index.js';
 import { computeLayout, coverCrop } from './layout.js';
 import { openCamera, CameraError } from './camera.js';
-import { detectInAppBrowser, detectPlatform, externalBrowserUrl } from './ua.js';
-import { menuSteps } from './open-out.js';
+import { detectPlatform, externalBrowserUrl, inAppBrowser, inlineVideoBlocked, noteNativePlayer } from './ua.js';
+import { menuSteps, openLinkRisky } from './open-out.js';
 import { cameraGuide } from './camera-guide.js';
 import { createFilter } from './filters.js';
 import { startClipCapture, clipFrameSize, clipSupport, CLIP_SECONDS } from './clip.js';
@@ -81,6 +94,10 @@ const BEAT_AFTER_SHOT_MS = 650; // the new photo shows in its thumbnail before t
 const STALL_MS = 2500; // no camera picture for this long during a countdown = the camera stopped
 const RVFC_GRACE_MS = 1200; // requestVideoFrameCallback silent this long after start = fall back to rAF
 const FIRST_FRAME_MS = 1500; // longest wait for the first camera picture before showing the shutter
+const PAUSED_MS = 400; // during a countdown, or after the phone's own player showed the video: paused this long = the camera stopped
+// With no countdown running the phone may start the video again by itself (after a call banner or Siri),
+// so the frozen preview gets this long before the camera is closed and the panel asks for a tap.
+const PAUSED_IDLE_MS = 4000;
 // A second tap on the shutter this soon after the first is a double tap, not a change of mind: it would
 // start and stop the countdown at once (older hands often tap twice). Real time, not scaled by setTiming.
 export const SHUTTER_GUARD_MS = 600;
@@ -93,6 +110,8 @@ let seq = null; // running countdown sequence: {ctrl: AbortController, remaining
 let loop = null; // preview loop state
 let watchdog = 0;
 let inAppDismissed = false;
+let playerShown = false; // the phone's own full-screen player showed the camera video since the camera was last opened
+let pausedSince = 0; // when the watchdog first found the camera video paused (0 = it is playing)
 let previewFilter = null;
 let captureFilter = null;
 let lastShutterAt = -Infinity;
@@ -244,6 +263,8 @@ function buildUi() {
   const panelActions = el('div', { class: 'cam-panel-actions' });
   const panel = el('div', { class: 'cam-panel', role: 'region', 'aria-live': 'polite' }, panelText, panelActions);
   panel.hidden = true;
+  video.addEventListener('webkitbeginfullscreen', onNativePlayer);
+  video.addEventListener('webkitendfullscreen', onNativePlayerClosed);
   const stage = el('div', { class: 'cam-stage' }, video, preview, count, flash, panel);
 
   const status = el('p', { class: 'cam-status', 'aria-live': 'polite' });
@@ -384,7 +405,8 @@ function renderPanel() {
   const s = session.state;
   const lines = [];
   const actions = [];
-  let steps = null; // the app's menu, numbered (in-app browser with no open button)
+  let steps = null; // the way out, numbered (in-app browser with no open button)
+  const after = []; // lines under the numbered steps
   const button = (label, onClick, cls = 'btn btn-primary') => {
     const b = el('button', { type: 'button', class: cls }, el('span', { class: 'btn-label', text: label }));
     b.addEventListener('click', onClick);
@@ -400,32 +422,59 @@ function renderPanel() {
   } else if (s === 'opening') {
     lines.push(copy.cameraOpening);
   } else if (s === 'interrupted') {
-    lines.push(allTaken ? copy.resumeAllTaken : copy.resumeHint);
+    // The camera video stopped by itself (reason 'paused'): if it does so again and again, the panel must
+    // not be a loop with one button, so the other ways on are here too.
+    const stoppedByItself = session.interruptReason === 'paused';
+    lines.push(allTaken ? copy.resumeAllTaken : stoppedByItself && !ownFilled() ? copy.resumeNone : copy.resumeHint);
+    if (stoppedByItself && !allTaken) lines.push(copy.resumePausedHint);
     actions.push(button(session.resume && session.resume.length ? copy.resumeShooting : copy.cameraOpen, () => resume(), reopenCls));
-  } else if (s === 'inapp' || (s === 'error' && session.error === 'inapp')) {
-    const ua = navigator.userAgent;
-    const where = { app: detectInAppBrowser(ua), platform: detectPlatform(ua) };
-    lines.push(s === 'inapp' ? copy.openInBrowser : fmt(copy.cameraInApp, { app: copy.inAppNames[where.app] || where.app }));
-    const direct = externalBrowserUrl(location.href, where);
-    if (direct) {
-      actions.push(el('a', { class: 'btn btn-primary', href: direct }, el('span', { class: 'btn-label', text: copy.openInBrowserButton })));
-      actions.push(el('p', { class: 'cam-still', text: copy.openInBrowserSteps }));
-    } else {
-      steps = menuSteps('cam');
+    if (stoppedByItself) {
+      actions.push(button(copy.copyLink, (e) => copyLink(e.currentTarget), 'btn btn-quiet'));
+      actions.push(pickButton());
     }
-    // With no open button (iPhone), copying the link is the way out, so it is the main button.
-    actions.push(button(copy.copyLink, (e) => copyLink(e.currentTarget), direct ? 'btn btn-quiet' : reopenCls));
-    actions.push(pickButton());
-    if (s === 'inapp') {
-      actions.push(el('p', { class: 'cam-warn', text: copy.inAppTryWarning }));
-      actions.push(
-        button(copy.tryHereAnyway, () => {
-          inAppDismissed = true;
-          openCam();
-        }, 'btn btn-quiet'),
-      );
+  } else if (s === 'inapp' || (s === 'error' && (session.error === 'inapp' || session.error === 'noinline'))) {
+    // An app that cannot show the camera in the page at all and does not say its name counts as 'webview'.
+    const noInline = session.error === 'noinline' || (s === 'inapp' && inlineVideoBlocked());
+    const where = { app: inAppBrowser() || (noInline ? 'webview' : null), platform: detectPlatform(navigator.userAgent) };
+    if (noInline && allTaken) {
+      // Every photo is already in (picked or shot with the phone's own camera): the way on is the done
+      // button under the panel, so nothing here sends the person to another browser.
+      lines.push(copy.allTakenHint, copy.cameraNoInlineChange);
+      actions.push(pickButton());
     } else {
-      actions.push(button(copy.cameraRetry, () => openCam(), 'btn btn-quiet'));
+      if (noInline) lines.push(copy.cameraNoInline);
+      else if (s === 'inapp') lines.push(copy.openInBrowser);
+      else lines.push(fmt(copy.cameraInApp, { app: copy.inAppNames[where.app] || where.app }));
+      // With a photo already in a slot, an open link that fails could load over the booth and lose it, so
+      // TikTok and apps that name no app get words and the copy-link button only (open-out.js).
+      const direct = ownFilled() && openLinkRisky(where.app) ? null : externalBrowserUrl(location.href, where);
+      if (direct) {
+        actions.push(el('a', { class: 'btn btn-primary', href: direct }, el('span', { class: 'btn-label', text: copy.openInBrowserButton })));
+        actions.push(el('p', { class: 'cam-still', text: copy.openInBrowserSteps }));
+      } else if (where.platform === 'ios') {
+        steps = menuSteps('cam', where.app);
+      } else {
+        after.push(copy.openInBrowserMenu, copy.openInBrowserPaste);
+      }
+      // Photos already in a slot stay in this page.
+      if (ownFilled()) after.push(copy.cameraNoInlineKept);
+      // The second way where the camera cannot show: the phone's own camera, one photo at a time.
+      if (noInline) after.push(copy.cameraNoInlineHere);
+      // With no open button (iPhone), copying the link is the way out, so it is the main button.
+      actions.push(button(copy.copyLink, (e) => copyLink(e.currentTarget), direct ? 'btn btn-quiet' : reopenCls));
+      actions.push(pickButton());
+      // noInline has neither "try here" nor a retry: opening the camera in this app only brings the phone's own player.
+      if (s === 'inapp' && !noInline) {
+        actions.push(el('p', { class: 'cam-warn', text: copy.inAppTryWarning }));
+        actions.push(
+          button(copy.tryHereAnyway, () => {
+            inAppDismissed = true;
+            openCam();
+          }, 'btn btn-quiet'),
+        );
+      } else if (!noInline) {
+        actions.push(button(copy.cameraRetry, () => openCam(), 'btn btn-quiet'));
+      }
     }
   } else if (s === 'error') {
     const code = session.error;
@@ -443,7 +492,7 @@ function renderPanel() {
     }
   }
   panel.hidden = !lines.length && !actions.length;
-  panelText.replaceChildren(...lines.map((line) => el('p', { text: line })), ...(steps ? [steps] : []));
+  panelText.replaceChildren(...lines.map((line) => el('p', { text: line })), ...(steps ? [steps] : []), ...after.map((line) => el('p', { text: line })));
   // After a refusal: a picture of the screens to go through on this phone to turn the camera back on.
   if (s === 'error' && session.error === 'denied') panelText.append(cameraGuide(detectPlatform(navigator.userAgent)));
   if (session.pickNote) panelText.append(el('p', { class: 'cam-pick-note', role: 'status', text: session.pickNote }));
@@ -708,7 +757,7 @@ function stopLoop() {
   loop = null;
 }
 
-/** Every half second: has the camera ended, gone silent (iOS mutes it), or frozen? */
+/** Every half second: has the camera ended, gone silent (iOS mutes it), been paused, or frozen? */
 function checkCamera() {
   if (!cam || !session) return;
   const { track, video } = cam;
@@ -717,6 +766,13 @@ function checkCamera() {
     return;
   }
   const now = performance.now();
+  if (video.webkitDisplayingFullscreen) playerShown = true; // in case the event never came
+  if (!video.paused) pausedSince = 0;
+  else if (!pausedSince) pausedSince = now;
+  else if (now - pausedSince >= (playerShown || seq ? PAUSED_MS : PAUSED_IDLE_MS)) {
+    cameraPaused();
+    return;
+  }
   if (loop && loop.mode === 'rvfc' && !loop.lastFrameAt && now - loop.started > RVFC_GRACE_MS && video.readyState >= 2) {
     loop.fallBackToRaf(); // this browser does not call requestVideoFrameCallback for this video
   }
@@ -727,6 +783,47 @@ function checkCamera() {
 }
 
 // ---------- camera on and off ----------
+
+// ---------- a camera video that the phone took over or paused (see the top of this file) ----------
+
+function onNativePlayer() {
+  playerShown = true;
+}
+
+/** The phone's player closed. Its close button pauses the video, and then nothing more can be shown here. */
+function onNativePlayerClosed() {
+  playerShown = true;
+  if (cam && cam.video.paused) cameraPaused();
+}
+
+/** The app cannot show the camera in the page: stop, keep the photos, and show the way out (data-error "noinline"). */
+function showNoInline(reason) {
+  if (!session) return;
+  if (seq) seq.ctrl.abort();
+  seq = null;
+  hideCount();
+  session.target = null;
+  closeCamera();
+  session.resume = null;
+  session.state = 'error';
+  session.error = 'noinline';
+  // The player gave the video back paused: this app plays no video inside the page. Every screen of this
+  // page is told (ua.js noteNativePlayer), and the camera is not opened here again.
+  if (reason === 'NativePlayer') noteNativePlayer();
+  render();
+  emit('shoot:state', { state: 'error', error: 'noinline', reason });
+}
+
+/**
+ * The camera video is paused though this screen did not stop it, so its picture no longer moves. After
+ * the phone's own player, that is the app's doing and stays so. Anywhere else the camera counts as
+ * stopped, and the panel's button opens it again from a tap.
+ */
+function cameraPaused() {
+  pausedSince = 0;
+  if (playerShown) showNoInline('NativePlayer');
+  else interrupt('paused');
+}
 
 function onTrackEnded() {
   interrupt('ended');
@@ -741,6 +838,11 @@ async function openCam() {
   const id = session.id;
   buildUi();
   closeCamera();
+  if (inlineVideoBlocked()) {
+    showNoInline('Blocked');
+    return false;
+  }
+  playerShown = false;
   setState('opening');
   let opened;
   try {
@@ -770,6 +872,7 @@ async function openCam() {
   drawPreview();
   startLoop();
   clearInterval(watchdog);
+  pausedSince = 0;
   watchdog = setInterval(checkCamera, 500);
   setState(allOwnFilled() ? 'review' : 'ready');
   return true;
@@ -914,6 +1017,11 @@ async function shootOne(slotIndex, run) {
   if (!cam || cam.track.readyState !== 'live' || cam.track.muted) {
     if (capture) capture.cancel();
     interrupt('ended'); // the camera died during the last second; keep what we have and offer to go on
+    throw abortError();
+  }
+  if (cam.video.paused) {
+    if (capture) capture.cancel();
+    cameraPaused(); // a paused video holds one old picture: never take that as a photo
     throw abortError();
   }
   // The clip ends at the shutter: the last frames are the moment the photo is taken.
@@ -1086,8 +1194,10 @@ export function startSession({
   ui.stage.style.setProperty('--slot-aspect', `${L.slots[slots[0]].w} / ${L.slots[slots[0]].h}`);
   ui.shots.replaceChildren();
   render();
-  if (autoOpen) {
-    if (detectInAppBrowser(navigator.userAgent) && !inAppDismissed) setState('inapp');
+  // An app that cannot show the camera gets its panel at once, also when the camera would wait for a tap.
+  if (inlineVideoBlocked()) setState('inapp');
+  else if (autoOpen) {
+    if (inAppBrowser() && !inAppDismissed) setState('inapp');
     else openCam();
   }
   return { session: app.session, retake, flip, stop: stopSession };

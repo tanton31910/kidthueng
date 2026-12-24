@@ -27,7 +27,7 @@ import copy from './copy.js';
 import { composeSheet, ensureSheetAssets, resolvePalette } from './compose.js';
 import { shareFiles, toStory, canvasToFile } from './share.js';
 import { fileStamp } from './dates.js';
-import { detectInAppBrowser } from './ua.js';
+import { inAppBrowser } from './ua.js';
 import { openOutHelp } from './open-out.js';
 import { ensureStickerArt } from './stickers/index.js';
 
@@ -103,7 +103,7 @@ function renderExport(detail) {
     delete box.dataset.state;
     return;
   }
-  const appId = detectInAppBrowser(navigator.userAgent);
+  const appId = inAppBrowser();
   const appName = appId ? copy.inAppNames[appId] || appId : '';
 
   const preview = el('img', 'export-preview', { alt: copy.exportSheetAlt, 'data-export-preview': '', hidden: true });

@@ -48,7 +48,7 @@ import { startSession } from './shoot.js';
 import { openEditor } from './editor.js';
 import { shareFiles } from './share.js';
 import { saveDraft, loadDraft, hasDraft, clearDraft } from './draft.js';
-import { detectInAppBrowser, externalBrowserUrl } from './ua.js';
+import { externalBrowserUrl, inAppBrowser, inlineVideoBlocked } from './ua.js';
 import { arrivalBox } from './open-out.js';
 import { fileStamp } from './dates.js';
 import { ensureStickerArt } from './stickers/index.js';
@@ -169,7 +169,7 @@ async function refreshResume() {
  * take the address as it stands.
  */
 function clearLinkHash() {
-  if (detectInAppBrowser(navigator.userAgent)) return;
+  if (inAppBrowser()) return;
   if (!metaFromLink(location.hash)) return;
   history.replaceState(history.state, '', location.pathname + location.search);
 }
@@ -269,7 +269,7 @@ function renderRelay() {
   const copyInvite = button(copy.copyInvite, { primary: false, className: 'relay-copy-invite' });
   invite.append(el('p', 'relay-invite-title relay-note', { text: copy.inviteTitle }), inviteText, copyInvite);
   sendBox.append(ready, img, send, notice, longPress, invite);
-  if (detectInAppBrowser(navigator.userAgent) === 'line') sendBox.append(el('p', 'relay-note', { text: copy.relayLineHint }));
+  if (inAppBrowser() === 'line') sendBox.append(el('p', 'relay-note', { text: copy.relayLineHint }));
 
   root.append(...[step, turn, intro, preview, field, error, status, main, sendBox].filter(Boolean));
   body.replaceChildren(root);
@@ -439,9 +439,12 @@ function renderReceive({ meta = null, error = null } = {}) {
     showRow.append(framePreview);
     drawFrameOnly(framePreview, frame, meta.labels || []).catch((err) => console.warn('relay landing preview', err));
   }
-  const demo = el('figure', 'demo relay-demo');
-  fillDemo(demo, 'receive');
-  showRow.append(demo);
+  // Where the phone would play the clip in its own full-screen player, the clip is left out.
+  if (!inlineVideoBlocked()) {
+    const demo = el('figure', 'demo relay-demo');
+    fillDemo(demo, 'receive');
+    showRow.append(demo);
+  }
   root.append(welcome);
   const alert = el('p', 'relay-error', { role: 'alert', hidden: !error, text: error || '' });
 
@@ -551,8 +554,10 @@ function renderTurn(box, { kept = false } = {}) {
   const shoot = button(copy.receiveShoot);
   box.append(turnTag(r.personIndex), preview, el('p', 'relay-lead', { text: fmt(copy.receiveTurn, { n: own.length }) }));
   if (kept) box.append(el('p', 'relay-text', { role: 'status', text: copy.receiveKeptOwn }));
-  // One sentence before the button that opens the camera (the phone asks right after the tap).
-  box.append(el('p', 'relay-text relay-camera-hint', { text: copy.receiveShootHint }), shoot);
+  // One sentence before the button that opens the camera (the phone asks right after the tap). Not in
+  // an app where the booth never opens the camera: there the next screen says what to do.
+  if (!inlineVideoBlocked()) box.append(el('p', 'relay-text relay-camera-hint', { text: copy.receiveShootHint }));
+  box.append(shoot);
   drawPreview(preview, r).catch((err) => console.warn('relay preview', err));
   shoot.addEventListener('click', () => {
     app.mode = 'relay';

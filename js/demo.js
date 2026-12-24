@@ -5,9 +5,12 @@
 //     only, so the home screen stays light); the same button closes it again.
 //   - the relay landing (receive screen, relay.js) shows the "receive" clip near the top by itself.
 // The clips are muted, loop, play inline, and never start by themselves when the phone asks for less
-// motion (then a tap on the clip plays it). No sound, no network: the files are part of the site.
+// motion (then a tap on the clip plays it), nor in an app that plays every video in the phone's own
+// full-screen player (ua.js inlineVideoBlocked): there a clip that started by itself would cover the
+// booth. No sound, no network: the files are part of the site.
 
 import copy from './copy.js';
+import { inlineVideoBlocked } from './ua.js';
 
 export const DEMO_KINDS = Object.freeze(['together', 'receive']);
 
@@ -31,7 +34,7 @@ export function demoVideo(kind) {
   video.preload = 'auto';
   video.dataset.demo = kind;
   video.src = `art/demo/${kind}.mp4`;
-  if (!lessMotion()) {
+  if (!lessMotion() && !inlineVideoBlocked()) {
     video.autoplay = true;
     video.setAttribute('autoplay', '');
   }

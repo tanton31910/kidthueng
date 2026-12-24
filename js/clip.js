@@ -49,7 +49,7 @@ import { attachStickerImages } from './stickers/index.js';
 import { shareFiles } from './share.js';
 import { fileStamp } from './dates.js';
 import { relayTimeline, fadeIn, POP_FRAMES, BOUNCE, BOUNCE_FRAMES } from './clip-timeline.js';
-import { detectInAppBrowser } from './ua.js';
+import { inAppBrowser, inlineVideoBlocked } from './ua.js';
 import { openOutHelp } from './open-out.js';
 
 /** Frames a second, while capturing and in the video (12 is smooth enough for a booth and keeps files small). */
@@ -584,7 +584,9 @@ function renderClipExport(detail) {
     view.blob = out.blob;
     view.url = URL.createObjectURL(out.blob);
     view.file = new File([out.blob], `kidthueng-${fileStamp()}.mp4`, { type: 'video/mp4' });
-    const video = el('video', 'clip-video', { 'aria-label': copy.clipVideoLabel, loop: true, autoplay: true, playsinline: true, muted: true });
+    // In an app that plays every video in the phone's own player the clip waits for a tap on its play button.
+    const ownPlayer = inlineVideoBlocked();
+    const video = el('video', 'clip-video', { 'aria-label': copy.clipVideoLabel, loop: true, autoplay: !ownPlayer, controls: ownPlayer, playsinline: true, muted: true });
     video.muted = true; // the attribute alone is not enough for autoplay in every browser
     video.playsInline = true;
     video.src = view.url;
@@ -614,7 +616,7 @@ function renderClipExport(detail) {
       else if (outcome === 'downloaded') {
         // A download is not proof of a saved clip (LINE's browser on Android saves nothing from a blob:
         // link), so the screen never says "saved": it says where the clip would be and what to do if not.
-        const inApp = Boolean(detectInAppBrowser(navigator.userAgent));
+        const inApp = Boolean(inAppBrowser());
         if (inApp && !box.querySelector('[data-clip-inapp]')) result.after(openOutHelp({ prefix: 'clip', marker: 'data-clip-inapp' }));
         say(inApp ? copy.clipInApp : copy.clipDownloaded);
         // Bring the way out (open in Safari or Chrome) on screen too, under the message.

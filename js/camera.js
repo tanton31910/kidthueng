@@ -16,7 +16,7 @@
 //   'unknown'  anything else, usually another app holding the camera
 // error.name keeps the browser's own error name in error.reason for diagnosis.
 
-import { detectInAppBrowser } from './ua.js';
+import { detectInAppBrowser, inlineVideoBlocked } from './ua.js';
 
 export class CameraError extends Error {
   /**
@@ -74,7 +74,8 @@ export function toCameraError(err, { inApp = null } = {}) {
 export function cameraSupport(userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
   const secure = typeof window !== 'undefined' ? window.isSecureContext !== false : false;
   const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
-  return { secure, api: Boolean(md && typeof md.getUserMedia === 'function'), inApp: detectInAppBrowser(userAgent) };
+  const inApp = detectInAppBrowser(userAgent) || (inlineVideoBlocked(globalThis.document, userAgent) ? 'webview' : null);
+  return { secure, api: Boolean(md && typeof md.getUserMedia === 'function'), inApp };
 }
 
 function waitForPicture(video, timeoutMs) {
