@@ -264,7 +264,7 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts, motio
   const paintRelay = (i) => {
     const k = i - (tl.arrive + tl.play); // frames into the last beat, where every cell is its real photo
     const cells = L.slots.map((_, s) => {
-      if (k >= 0) return (stills && stills[s]) || (moving[s] ? moving[s].frames.at(-1) : null);
+      if (k >= 0) return (stills && stills[s]) || (moving[s] ? moving[s].frames[moving[s].frames.length - 1] : null);
       if (moving[s]) return i < tl.arrive ? null : moving[s].frames[(i - tl.arrive) % moving[s].frames.length];
       return i >= tl.appear.get(s) + POP_FRAMES ? stillOnly[s] : null;
     });
@@ -307,6 +307,42 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts, motio
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// An encoder or a recorder that stops answering gives no error by itself, and the screen would wait at
+// 100% with no save and no retry button (Codex review, 24 Dec 2569). No word for this long counts as
+// a failure: the encoder then gets its one try with the recorder, the recorder ends in ทำคลิปอีกครั้ง.
+// Only time the page was awake counts. Someone who goes to another app for a minute while the clip is
+// made must not come back to a healthy encoder being dropped (the recorder gives a black video on some
+// iPhones), so a gap between two looks counts as one short tick however long it really was.
+export const STALL_MS = 10_000;
+const TICK_MS = 100;
+const TICK_CAP_MS = 250;
+
+/** A clock for one wait: `over(ms)` is true once that much awake time has passed since it was made. */
+function waitClock() {
+  let waited = 0;
+  let last = performance.now();
+  return (ms) => {
+    const now = performance.now();
+    waited += Math.min(now - last, TICK_CAP_MS);
+    last = now;
+    return waited >= ms;
+  };
+}
+
+/** `promise`, or a rejection once `ms` of awake time have passed without it settling. The timer never outlives the wait. */
+function within(promise, ms, what) {
+  let timer = 0;
+  const late = new Promise((_, reject) => {
+    const over = waitClock();
+    const tick = () => {
+      if (over(ms)) reject(new Error(`${what} within ${ms} ms`));
+      else timer = setTimeout(tick, TICK_MS);
+    };
+    timer = setTimeout(tick, TICK_MS);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 async function encodeWebCodecs(p, onProgress) {
   const bitrate = Math.round(Math.min(MAX_BITRATE, Math.max(MIN_BITRATE, p.width * p.height * p.fps * BITS_PER_PIXEL)));
   const config = await pickCodec(p.width, p.height, bitrate);
@@ -335,10 +371,14 @@ async function encodeWebCodecs(p, onProgress) {
       encoder.encode(vf, { keyFrame: i % Math.round(KEY_EVERY_S * p.fps) === 0 });
       vf.close();
       if (onProgress) onProgress((i + 1) / p.total);
-      while (encoder.encodeQueueSize > 3 && !failure) await new Promise((r) => setTimeout(r, 4));
+      const stuck = waitClock();
+      while (encoder.encodeQueueSize > 3 && !failure) {
+        await new Promise((r) => setTimeout(r, 4));
+        if (stuck(STALL_MS)) throw new Error(`the video encoder stopped answering (${encoder.encodeQueueSize} frames waiting)`);
+      }
       if (i % 6 === 5) await pause(); // let the page breathe on an older phone
     }
-    await encoder.flush();
+    await within(encoder.flush(), STALL_MS, 'the video encoder did not finish');
     if (failure) throw failure;
   } finally {
     if (encoder.state !== 'closed') encoder.close();
@@ -350,28 +390,45 @@ async function encodeWebCodecs(p, onProgress) {
 async function encodeRecorder(p, type, onProgress) {
   const stream = p.canvas.captureStream(p.fps);
   const chunks = [];
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: MAX_BITRATE });
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size) chunks.push(e.data);
-  };
-  const done = new Promise((resolve, reject) => {
-    recorder.onstop = resolve;
-    recorder.onerror = (e) => reject(e.error || new Error('MediaRecorder failed'));
-  });
-  p.paint(0);
-  recorder.start();
-  const t0 = performance.now();
-  const step = 1000 / p.fps;
-  for (let i = 0; i < p.total; i++) {
-    p.paint(i);
-    if (onProgress) onProgress((i + 1) / p.total);
-    const wait = t0 + (i + 1) * step - performance.now();
-    await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+  let failure = null;
+  let recorder = null;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: MAX_BITRATE });
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size) chunks.push(e.data);
+    };
+    const done = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = (e) => {
+        failure = e.error || new Error('MediaRecorder failed');
+        reject(failure);
+      };
+    });
+    done.catch(() => {}); // reported below; this only keeps an early error from counting as unhandled
+    p.paint(0);
+    recorder.start();
+    const t0 = performance.now();
+    const step = 1000 / p.fps;
+    for (let i = 0; i < p.total; i++) {
+      if (failure) throw failure;
+      p.paint(i);
+      if (onProgress) onProgress((i + 1) / p.total);
+      const wait = t0 + (i + 1) * step - performance.now();
+      await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+    }
+    if (failure) throw failure;
+    recorder.stop();
+    await within(done, STALL_MS, 'the recorder did not report that it stopped');
+    return new Blob(chunks, { type: 'video/mp4' });
+  } finally {
+    // Also after a failure, so neither the recorder nor the canvas stream is left open behind the retry button.
+    try {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    } catch {
+      // it was stopping already
+    }
+    for (const t of stream.getTracks()) t.stop();
   }
-  recorder.stop();
-  await done;
-  for (const t of stream.getTracks()) t.stop();
-  return new Blob(chunks, { type: 'video/mp4' });
 }
 
 /** Makes the MP4. See the top of this file. */

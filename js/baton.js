@@ -478,7 +478,11 @@ export async function buildBatonImage({ frame, cells = [], meta }) {
 // Reader
 
 const QR_TRY_LONG_SIDE = 1600; // first QR search on a copy this size (fast); then at up to QR_RETRY_PIXELS
-const MIN_CELL_PX = 110; // a slot narrower than this in the picture is too small to give usable photos
+// A slot narrower than this in the picture is too small to give usable photos. 100 lets every frame
+// through when a chat app has shrunk the picture to 800 px on its long side, the booth's acceptance
+// size: the narrowest slot, four people with two photos each, is then 107 px wide. It was 110, which
+// turned those frames down at 800 (Codex review, 24 Dec 2569; tests/unit/baton-shrink.test.mjs).
+export const MIN_CELL_PX = 100;
 const MAX_RESIDUAL = 0.45; // of a mark's side: worst allowed misfit of the corner marks
 // Second search. Capped by pixels, so a tall scrolling screenshot keeps its width and a huge picture
 // cannot freeze the page; the long side is capped too, for strips longer than a canvas can be.
