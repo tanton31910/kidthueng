@@ -532,11 +532,32 @@ function keepOwnShots(frame, personIndex, fresh, draft) {
   const L = computeLayout(frame.layout);
   const own = (i) => L.slots[i].person === personIndex;
   const dc = draft.cells || [];
-  const sameBaton = L.slots.every((s, i) => own(i) || Boolean(dc[i]) === Boolean(fresh.cells[i]));
+  // The other people's photos must be the same pictures too: on a shared phone, another group on the same
+  // frame and turn would otherwise take over the stored photos and name.
+  const sameBaton = L.slots.every((s, i) => own(i) || (Boolean(dc[i]) === Boolean(fresh.cells[i]) && (!dc[i] || samePhoto(dc[i], fresh.cells[i]))));
   if (!sameBaton || !L.slots.some((s, i) => own(i) && dc[i])) return null;
   const pickOwn = (a, b) => L.slots.map((s, i) => (own(i) ? (a && a[i]) || null : (b && b[i]) || null));
   const labels = Array.from({ length: L.people }, (_, p) => (p === personIndex ? (draft.labels || [])[p] : (fresh.labels || [])[p]) || '');
   return { cells: pickOwn(dc, fresh.cells), labels, looks: pickOwn(draft.looks, fresh.looks) };
+}
+
+/** Mean difference (0 to 255) below which two tiny copies count as the same photo read twice. */
+const SAME_PHOTO_MAX_DIFF = 8;
+
+function samePhoto(a, b) {
+  const tiny = (src) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 8;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(src, 0, 0, 8, 8);
+    return x.getImageData(0, 0, 8, 8).data;
+  };
+  const da = tiny(a);
+  const db = tiny(b);
+  let sum = 0;
+  for (let i = 0; i < da.length; i += 4) sum += Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]);
+  return sum / (64 * 3) <= SAME_PHOTO_MAX_DIFF;
 }
 
 /** คุณคือคนที่ 3 in the person's colour (theme.css .relay-turn), drawn in the gel hand on screen. */
@@ -593,9 +614,13 @@ function checkHash() {
 function renderRelayExport(detail) {
   const box = document.querySelector('[data-relay-export]');
   if (!box) return;
+  // The delete offer sits at the very end of the screen (the save buttons keep the first screen).
+  const forgetBox = document.querySelector('[data-relay-forget]');
   if (app.mode !== 'relay' || !relay) {
-    box.hidden = true;
-    box.replaceChildren();
+    for (const b of [box, forgetBox]) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
     return;
   }
   const hint = el('p', 'relay-text', { text: copy.sendBackAllHint });
@@ -603,8 +628,23 @@ function renderRelayExport(detail) {
   const status = el('p', 'relay-status relay-text', { role: 'status', 'aria-live': 'polite' });
   const notice = el('p', 'relay-note', { role: 'status', hidden: true });
   const img = el('img', 'relay-baton', { alt: copy.editStage, hidden: true });
+  // Everyone has shot: offer to take the photos off this phone (it may be a borrowed one). The sheet on
+  // this screen is already made, so saving and sending still work afterwards.
+  const forget = button(copy.deletePhotos, { primary: false });
+  const forgetHint = el('p', 'relay-note', { text: copy.deletePhotosHint });
+  const forgotten = el('p', 'relay-note', { role: 'status', hidden: true, text: copy.deletePhotosDone });
+  forget.addEventListener('click', () =>
+    clearDraft().then(() => {
+      forget.hidden = true;
+      forgetHint.hidden = true;
+      forgotten.hidden = false;
+      return refreshResume();
+    }),
+  );
   // The status sits under the picture, so "the picture above" in its text is right.
   box.replaceChildren(hint, send, notice, img, status);
+  forgetBox.replaceChildren(forgetHint, forget, forgotten);
+  forgetBox.hidden = false;
   box.hidden = false;
 
   // The picture is made before the tap, so the share sheet opens straight from it (Safari only opens
