@@ -201,3 +201,21 @@ export function coverCrop(srcW, srcH, dstW, dstH) {
   const sh = srcW / dstAspect;
   return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
 }
+
+/** The full phone screen TikTok, Reels and Shorts show (9:16). */
+export const PAGE = Object.freeze({ width: 1080, height: 1920 });
+/** The same page for a phone whose video encoder does not take the full size: 720p, sides in whole blocks of 16. */
+export const SMALL_PAGE = Object.freeze({ width: 720, height: 1280 });
+
+/**
+ * Where a whole sheet goes on the 9:16 page: as large as it can be without being cut or stretched, in the
+ * middle. A strip (800x2400) fills the height; every other layout fills the width.
+ * @returns {{x: number, y: number, w: number, h: number, scale: number}} page pixels, not rounded
+ */
+export function pageRect(layoutId, page = PAGE) {
+  const L = computeLayout(layoutId);
+  const scale = Math.min(page.width / L.width, page.height / L.height);
+  const w = L.width * scale;
+  const h = L.height * scale;
+  return { x: (page.width - w) / 2, y: (page.height - h) / 2, w, h, scale };
+}

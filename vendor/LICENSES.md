@@ -9,11 +9,15 @@ Downloaded from the npm registry (registry.npmjs.org) on 13 Dec 2569 (2026).
 | `qrcode-generator.js` | [qrcode-generator](https://www.npmjs.com/package/qrcode-generator) by Kazuhiko Arase | 2.0.4 | MIT | `dist/qrcode.mjs` (sha256 `ea91d7118a5395289170da848b7c6758b996163bfbccf312591ab65a4911b7c0`) | none (renamed only) |
 | `jsQR.js` | [jsqr](https://www.npmjs.com/package/jsqr) (repository github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | `dist/jsQR.js` (sha256 `bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859`) | three lines added at the top (a comment and `const module = { exports: {} }; const exports = module.exports;`) and `export default module.exports;` at the end, so the UMD bundle loads as an ES module; the library code itself is unchanged |
 | `mp4-muxer.js` | [mp4-muxer](https://www.npmjs.com/package/mp4-muxer) by Vanilagy (repository github.com/Vanilagy/mp4-muxer) | 5.2.2 | MIT | `build/mp4-muxer.mjs` (sha256 `d2c4c782f180c86ed30b1f5d9487a34a0d370bf9b4535285734ea187d38f9bb5`) | two comment lines added at the top; the library code is unchanged |
+| `../js/live-photo.js` (not in this folder: rewritten for the booth) | portable_live_photo by 杨振, from the LiveCanvas project (github.com/pengchujin/livecanvas) | as received 30 Dec 2569 (2026) | Apache-2.0 | `portable_live_photo/apple.py` in the owner's kit (`desk/bridge/assets/2026-12-30-live-photo-kit/` of the TT-Group repository) | ported from Python to JavaScript; writes the MOV from the browser's own H.264 pictures, the Exif block and the zip itself |
 
 Used by `site/js/baton.js`: qrcode-generator draws the QR code on the relay baton picture, jsQR reads it
 back. jsQR (about 250 KB) is loaded only when someone opens a received picture.
 Used by `site/js/clip.js`: mp4-muxer packs the H.264 pictures that the browser's own `VideoEncoder` makes
-into an MP4 file for the short clip; it is loaded only when a clip is made (downloaded 13 Dec 2569).
+into an MP4 file for the short clip and for the 9:16 video; it is loaded only when a clip is made (downloaded
+13 Dec 2569).
+`site/js/live-photo.js` puts the iPhone Live Photo pair together. The licence and the notice of the code it was
+ported from ship with the site: `portable-live-photo-LICENSE.txt` and `portable-live-photo-NOTICE.txt`.
 
 QR Code is a registered trademark of DENSO WAVE INCORPORATED.
 

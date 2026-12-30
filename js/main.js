@@ -27,6 +27,7 @@ import './editor.js';
 import './relay.js';
 import './clip.js';
 import './export.js';
+import './tall-export.js';
 import './demo.js';
 import './music.js';
 import { arrivalBox } from './open-out.js';

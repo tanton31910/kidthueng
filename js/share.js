@@ -58,8 +58,8 @@ export function downloadFile(file) {
   document.body.append(a);
   a.click();
   a.remove();
-  // Long enough for the slowest phone to start the download.
-  setTimeout(() => URL.revokeObjectURL(href), 60000);
+  // Long enough for the slowest phone, and for someone who reads "download this file?" before answering.
+  setTimeout(() => URL.revokeObjectURL(href), 10 * 60000);
 }
 
 /**

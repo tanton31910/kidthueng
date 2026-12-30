@@ -1245,6 +1245,55 @@ section[data-screen="edit"] > .screen-body {
   box-shadow: var(--shadow-thumb);
 }
 
+/* ---------- the 9:16 video and Live Photo on the export screen (js/tall-export.js) ----------
+   The box shares the look of the clip box above it (.clip). */
+
+/* On a very small phone the buttons go under the picture, so their names stay on one line. */
+.tall-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.tall-preview {
+  flex: none;
+  width: var(--tall-preview-w);
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius-thumb);
+  box-shadow: var(--shadow-thumb);
+}
+
+.tall-actions {
+  flex: 1 1 var(--tall-actions-min);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tall-actions .btn {
+  padding-inline: var(--space-4);
+}
+
+.tall-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tall-how-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+}
+
+/* No step, and not the note below them, leaves one short word alone on its last line. */
+.tall-how li,
+.tall-how .clip-note {
+  text-wrap: pretty;
+}
+
 /* ---------- export screen (js/export.js) ---------- */
 
 .export {

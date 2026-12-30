@@ -5,10 +5,10 @@
 // startClipCapture(source, {fps = CLIP_FPS, seconds = CLIP_SECONDS, width, height, mirror}) -> capture
 //   source: the filtered preview canvas, or a function that returns it (the filter may move to a fresh
 //   canvas after iOS drops WebGL). Copies the picture CLIP_FPS times a second, centre-cropped to
-//   width x height (the cell's size in the video, clipFrameSize), flipped left to right when `mirror`,
+//   width x height (clipFrameSize), flipped left to right when `mirror`,
 //   and keeps only the last `seconds`. capture.stop() -> Clip {frames: ImageBitmap[], fps, width, height}
 //   (frames may be empty); capture.cancel() drops everything.
-// renderClipVideo({frame, layout, clips, stills, overlays, opts, onProgress, motion}) -> Promise<{blob,
+// renderClipVideo({frame, layout, clips, stills, overlays, opts, onProgress, motion, unwanted}) -> Promise<{blob,
 //   mime: 'video/mp4', via: 'webcodecs'|'mediarecorder', width, height, seconds}>
 //   frame: frame object or id; clips/stills: one entry per layout slot (a cell with a clip plays it, a
 //   cell without one shows its still photo, e.g. the other people in a relay); overlays and opts as for
@@ -22,7 +22,8 @@
 //   this is faster than real time and never depends on canvas.captureStream (black video on some iOS).
 //   Way 2, without VideoEncoder or when it fails half way: MediaRecorder on canvas.captureStream() when it
 //   can record MP4. Neither: rejects with ClipError {code: 'unsupported'}. No clip in any cell (and not a
-//   relay with photos): ClipError 'noclips'.
+//   relay with photos): ClipError 'noclips'. unwanted() true at any picture (the person went back and
+//   finished again): it stops there with ClipError 'unwanted'.
 //   Nothing has sound: the camera is opened with audio: false (camera.js) and the MP4 has one video track.
 // clipSupport() -> 'webcodecs' | 'mediarecorder' | null (what this browser has, checked without encoding).
 // clipFrameSize(layoutId, slotIndex) -> {width, height}; videoSize(layoutId) -> {width, height, scale}.
@@ -43,7 +44,8 @@
 import copy from './copy.js';
 import { app } from './main.js';
 import { getFrame } from './packs/index.js';
-import { computeLayout, coverCrop } from './layout.js';
+import { computeLayout, coverCrop, pageRect } from './layout.js';
+import { withTrueRange } from './h264.js';
 import { normalizeOptions, drawBase, drawCells, drawTop, drawPhoto, ensureSheetAssets } from './compose.js';
 import { attachStickerImages } from './stickers/index.js';
 import { shareFiles } from './share.js';
@@ -62,6 +64,8 @@ export const CLIP_LOOPS = 2;
 export const MAX_SECONDS = 6;
 /** Long side of the video in pixels: sharp on a phone, small enough to send in LINE on mobile data. */
 export const VIDEO_LONG_SIDE = 1280;
+/** Bytes for one person's clips: a little over what the polaroid has needed since the first version (106 MB). */
+const CLIP_ROOM = 115e6;
 /** Bits per pixel per frame, and the limits of the resulting bitrate (about 1 MB for a 5 s clip). */
 const BITS_PER_PIXEL = 0.1;
 const MIN_BITRATE = 600_000;
@@ -92,12 +96,19 @@ export function videoSize(layoutId) {
   return { width: even(L.width * scale), height: even(L.height * scale), scale };
 }
 
-/** Size of one cell in the video: clip frames are kept at this size, never at full photo size (memory). */
+/**
+ * The size at which a cell's clip is kept: as large as the 9:16 page shows the cell (a strip is larger there
+ * than in the clip), as far as CLIP_ROOM holds the clips of the person with the most cells, and never
+ * smaller than the clip on the export screen shows it.
+ */
 export function clipFrameSize(layoutId, slotIndex) {
   const L = computeLayout(layoutId);
   const slot = L.slots[slotIndex];
   if (!slot) throw new Error(`clipFrameSize: ${layoutId} has no slot ${slotIndex}`);
-  const { scale } = videoSize(layoutId);
+  const cells = {};
+  for (const s of L.slots) cells[s.person] = (cells[s.person] || 0) + s.w * s.h;
+  const roomFor = Math.sqrt(CLIP_ROOM / (Math.max(...Object.values(cells)) * 4 * CLIP_FPS * CLIP_SECONDS));
+  const scale = Math.max(videoSize(layoutId).scale, Math.min(pageRect(layoutId).scale, roomFor));
   return { width: Math.max(2, Math.round(slot.w * scale)), height: Math.max(2, Math.round(slot.h * scale)) };
 }
 
@@ -183,7 +194,8 @@ function hasWebCodecs() {
   return typeof window !== 'undefined' && typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
 }
 
-function recorderType() {
+/** The first MP4 type this browser's MediaRecorder takes, or null. */
+export function recorderType() {
   if (typeof window === 'undefined' || typeof window.MediaRecorder !== 'function' || typeof MediaRecorder.isTypeSupported !== 'function') return null;
   if (typeof HTMLCanvasElement === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
   return RECORDER_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || null;
@@ -196,8 +208,8 @@ export function clipSupport() {
   return null;
 }
 
-async function pickCodec(width, height, bitrate) {
-  for (const codec of CODECS) {
+async function pickCodec(codecs, width, height, bitrate) {
+  for (const codec of codecs) {
     try {
       const res = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: CLIP_FPS, avc: { format: 'avc' } });
       if (res && res.supported) return res.config;
@@ -210,31 +222,47 @@ async function pickCodec(width, height, bitrate) {
 
 // ---------- drawing the frames ----------
 
-/** Sets up the drawing: frame background and everything above the photos are drawn once and reused. */
-async function makePainter({ frame, layout, clips, stills, overlays, opts, motion }) {
+/**
+ * Sets up the drawing: the frame's background and everything above the photos are drawn once and reused.
+ * The picture is the sheet at the video's size or, with `page` (layout.js PAGE or SMALL_PAGE), the whole sheet
+ * in the middle of that 9:16 page (pageRect) on the frame's own paper colour. Nothing is cut at the sheet's edge there: a
+ * drawing or a sticker that reaches over the edge goes on over the page, so no edge shows.
+ * draw(cells, {fades, waiting}): one picture. cells: per slot what to show; fades: [{slot, photo, alpha}]
+ * for photos on their way in; waiting: cells without a photo show the frame's soft fill only.
+ */
+export async function makeStage({ frame, layout, clips, stills, overlays, opts, page = null }) {
   const f = typeof frame === 'string' ? getFrame(frame) : frame;
   if (!f) throw new ClipError('failed', `unknown frame ${frame}`);
   const layoutId = layout || f.layout;
   const L = computeLayout(layoutId);
-  const { width, height } = videoSize(layoutId);
-  const sx = width / L.width;
-  const sy = height / L.height;
+  const { width, height } = page || videoSize(layoutId);
+  const at = page ? pageRect(layoutId, page) : { x: 0, y: 0, w: width, h: height };
+  const toSheet = (x) => x.transform(at.w / L.width, 0, 0, at.h / L.height, at.x, at.y);
   await ensureSheetAssets(f);
   const ov = await attachStickerImages(overlays || []);
   const cellsNow = L.slots.map((_, i) => (clips && clips[i] && clips[i].frames && clips[i].frames.length ? clips[i].frames[0] : (stills && stills[i]) || null));
   const o = normalizeOptions(f, opts || {}, cellsNow);
+  const quiet = { ...o, emptyText: '' };
 
   const layer = (draw) => {
     const c = document.createElement('canvas');
     c.width = width;
     c.height = height;
-    const x = c.getContext('2d');
-    x.scale(sx, sy);
-    draw(x);
+    draw(c.getContext('2d'));
     return c;
   };
-  const base = layer((x) => drawBase(x, f, L, o));
-  const top = layer((x) => drawTop(x, f, L, ov, o));
+  const base = layer((x) => {
+    if (page) {
+      x.fillStyle = o.palette.paper;
+      x.fillRect(0, 0, width, height);
+    }
+    toSheet(x);
+    drawBase(x, f, L, o);
+  });
+  const top = layer((x) => {
+    toSheet(x);
+    drawTop(x, f, L, ov, o);
+  });
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -243,23 +271,43 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts, motio
   const moving = L.slots.map((_, i) => (clips && clips[i] && clips[i].frames && clips[i].frames.length ? clips[i] : null));
   const longest = Math.max(0, ...moving.map((c) => (c ? c.frames.length : 0)));
   const fps = (moving.find(Boolean) || {}).fps || CLIP_FPS;
+
+  const draw = (cells, { fades = [], waiting = false } = {}) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(base, 0, 0);
+    ctx.save();
+    toSheet(ctx);
+    drawCells(ctx, f, L, cells, waiting ? quiet : o);
+    // A photo on its way in fades up at full size (clip-timeline.js fadeIn).
+    for (const { slot, photo, alpha } of fades) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      drawPhoto(ctx, photo, L.slots[slot], o.theme.slotRadius);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.drawImage(top, 0, 0);
+  };
+  const free = () => {
+    for (const c of [base, top, canvas]) {
+      c.width = 0;
+      c.height = 0;
+    }
+  };
+  return { L, canvas, ctx, width, height, fps, moving, longest, draw, free };
+}
+
+/** The clip on the export screen: every cell plays its clip twice, or the order of a finished relay. */
+async function makePainter({ frame, layout, clips, stills, overlays, opts, motion }) {
+  const stage = await makeStage({ frame, layout, clips, stills, overlays, opts });
+  const { L, canvas, ctx, width, height, fps, moving, longest } = stage;
   const stillOnly = L.slots.map((_, i) => (!moving[i] && stills && stills[i]) || null);
   const tl = motion === 'relay' ? relayTimeline({ stills: stillOnly, longest, fps, loops: CLIP_LOOPS }) : null;
   const total = tl ? tl.total : Math.min(longest * CLIP_LOOPS, Math.floor(MAX_SECONDS * fps));
 
-  const paint = (i) => {
-    const cells = L.slots.map((_, s) => (moving[s] ? moving[s].frames[i % moving[s].frames.length] : (stills && stills[s]) || null));
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(base, 0, 0);
-    ctx.save();
-    ctx.scale(sx, sy);
-    drawCells(ctx, f, L, cells, o);
-    ctx.restore();
-    ctx.drawImage(top, 0, 0);
-  };
+  const paint = (i) => stage.draw(L.slots.map((_, s) => (moving[s] ? moving[s].frames[i % moving[s].frames.length] : (stills && stills[s]) || null)));
 
   // The relay order (clip-timeline.js). A cell that has no photo yet shows the frame's soft fill only.
-  const waiting = { ...o, emptyText: '' };
   let copyCanvas = null; // the frame being bounced is read from a copy of itself
   const paintRelay = (i) => {
     const k = i - (tl.arrive + tl.play); // frames into the last beat, where every cell is its real photo
@@ -268,21 +316,9 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts, motio
       if (moving[s]) return i < tl.arrive ? null : moving[s].frames[(i - tl.arrive) % moving[s].frames.length];
       return i >= tl.appear.get(s) + POP_FRAMES ? stillOnly[s] : null;
     });
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(base, 0, 0);
-    ctx.save();
-    ctx.scale(sx, sy);
-    drawCells(ctx, f, L, cells, waiting);
-    // A photo on its way in fades up at full size (clip-timeline.js fadeIn).
-    for (const [s, t0] of tl.appear) {
-      if (i < t0 || i >= t0 + POP_FRAMES) continue;
-      ctx.save();
-      ctx.globalAlpha = fadeIn(i - t0);
-      drawPhoto(ctx, stillOnly[s], L.slots[s], o.theme.slotRadius);
-      ctx.restore();
-    }
-    ctx.restore();
-    ctx.drawImage(top, 0, 0);
+    const fades = [];
+    for (const [s, t0] of tl.appear) if (i >= t0 && i < t0 + POP_FRAMES) fades.push({ slot: s, photo: stillOnly[s], alpha: fadeIn(i - t0) });
+    stage.draw(cells, { fades, waiting: true });
     if (k >= 0 && k < BOUNCE_FRAMES) {
       if (!copyCanvas) {
         copyCanvas = document.createElement('canvas');
@@ -296,13 +332,10 @@ async function makePainter({ frame, layout, clips, stills, overlays, opts, motio
   };
 
   const free = () => {
-    for (const c of [base, top, canvas, copyCanvas]) {
-      if (!c) continue;
-      c.width = 0;
-      c.height = 0;
-    }
+    stage.free();
+    if (copyCanvas) copyCanvas.width = 0;
   };
-  return { canvas, width, height, fps, total, longest, paint: tl ? paintRelay : paint, free };
+  return { canvas, width, height, fps, total, paint: tl ? paintRelay : paint, free };
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -343,20 +376,30 @@ function within(promise, ms, what) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
-async function encodeWebCodecs(p, onProgress) {
-  const bitrate = Math.round(Math.min(MAX_BITRATE, Math.max(MIN_BITRATE, p.width * p.height * p.fps * BITS_PER_PIXEL)));
-  const config = await pickCodec(p.width, p.height, bitrate);
-  if (!config) return null; // no H.264 at this size: try MediaRecorder
-  const { Muxer, ArrayBufferTarget } = await import('../vendor/mp4-muxer.js');
-  const muxer = new Muxer({
-    target: new ArrayBufferTarget(),
-    video: { codec: 'avc', width: p.width, height: p.height, frameRate: p.fps },
-    fastStart: 'in-memory',
-    firstTimestampBehavior: 'offset',
-  });
+/** The painter, but it stops as soon as unwanted() says that nobody waits for this video any more. */
+export function whileWanted(p, unwanted) {
+  if (!unwanted) return p;
+  return {
+    ...p,
+    paint(i) {
+      if (unwanted()) throw new ClipError('unwanted', 'a newer video took its place');
+      p.paint(i);
+    },
+  };
+}
+
+/**
+ * Every picture of a painter through the phone's own H.264 encoder. onChunk(chunk, meta) gets the pictures as
+ * they come out; isKey(i) says which ones stand on their own. Returns the profile used, or null when the
+ * browser has none of `codecs` at this size. meta.decoderConfig says which brightness range the stream really
+ * uses (h264.js), so the file is labelled right.
+ */
+export async function encodeH264(p, { codecs, bitrate, isKey, onChunk, onProgress }) {
+  const config = await pickCodec(codecs, p.width, p.height, bitrate);
+  if (!config) return null;
   let failure = null;
   const encoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    output: (chunk, meta) => onChunk(chunk, meta && meta.decoderConfig ? { ...meta, decoderConfig: withTrueRange(meta.decoderConfig) } : meta),
     error: (err) => {
       failure = err;
     },
@@ -368,7 +411,7 @@ async function encodeWebCodecs(p, onProgress) {
       if (failure) throw failure;
       p.paint(i);
       const vf = new VideoFrame(p.canvas, { timestamp: Math.round(i * step), duration: Math.round(step) });
-      encoder.encode(vf, { keyFrame: i % Math.round(KEY_EVERY_S * p.fps) === 0 });
+      encoder.encode(vf, { keyFrame: isKey(i) });
       vf.close();
       if (onProgress) onProgress((i + 1) / p.total);
       const stuck = waitClock();
@@ -383,17 +426,48 @@ async function encodeWebCodecs(p, onProgress) {
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }
-  muxer.finalize();
-  return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  return config.codec;
 }
 
-async function encodeRecorder(p, type, onProgress) {
+/** An empty MP4 with one H.264 track, the table of contents first so it plays while it loads. */
+export async function newMp4({ width, height, fps }) {
+  const { Muxer, ArrayBufferTarget } = await import('../vendor/mp4-muxer.js');
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(),
+    video: { codec: 'avc', width, height, frameRate: fps },
+    fastStart: 'in-memory',
+    firstTimestampBehavior: 'offset',
+  });
+  return {
+    muxer,
+    toBlob() {
+      muxer.finalize();
+      return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    },
+  };
+}
+
+async function encodeWebCodecs(p, onProgress) {
+  const bitrate = Math.round(Math.min(MAX_BITRATE, Math.max(MIN_BITRATE, p.width * p.height * p.fps * BITS_PER_PIXEL)));
+  const mp4 = await newMp4(p);
+  const codec = await encodeH264(p, {
+    codecs: CODECS,
+    bitrate,
+    isKey: (i) => i % Math.round(KEY_EVERY_S * p.fps) === 0,
+    onChunk: (chunk, meta) => mp4.muxer.addVideoChunk(chunk, meta),
+    onProgress,
+  });
+  return codec ? mp4.toBlob() : null; // no H.264 at this size: try MediaRecorder
+}
+
+/** The pictures of a painter recorded in real time from its canvas (phones without a video encoder). */
+export async function encodeRecorder(p, type, onProgress, bitrate = MAX_BITRATE) {
   const stream = p.canvas.captureStream(p.fps);
   const chunks = [];
   let failure = null;
   let recorder = null;
   try {
-    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: MAX_BITRATE });
+    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate });
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size) chunks.push(e.data);
     };
@@ -432,13 +506,13 @@ async function encodeRecorder(p, type, onProgress) {
 }
 
 /** Makes the MP4. See the top of this file. */
-export async function renderClipVideo({ frame, layout, clips = [], stills = [], overlays = [], opts = {}, onProgress, motion } = {}) {
+export async function renderClipVideo({ frame, layout, clips = [], stills = [], overlays = [], opts = {}, onProgress, motion, unwanted } = {}) {
   const support = clipSupport();
   if (!support) throw new ClipError('unsupported', 'this browser can neither encode H.264 nor record MP4');
   // A relay's clip can be made from the photos alone: they fade in one by one.
   const photosAlone = motion === 'relay' && (stills || []).some(Boolean);
   if (!hasClips({ clips }) && !photosAlone) throw new ClipError('noclips', 'no cell has a clip');
-  const p = await makePainter({ frame, layout, clips, stills, overlays, opts, motion });
+  const p = whileWanted(await makePainter({ frame, layout, clips, stills, overlays, opts, motion }), unwanted);
   try {
     let blob = null;
     let via = 'webcodecs';
@@ -447,6 +521,7 @@ export async function renderClipVideo({ frame, layout, clips = [], stills = [], 
       try {
         blob = await encodeWebCodecs(p, onProgress);
       } catch (err) {
+        if (err.code === 'unwanted') throw err;
         broke = err; // the encoder gave up half way (memory, a lost codec): one try with the recorder
         console.warn('clip: the video encoder failed', err);
       }
@@ -469,9 +544,17 @@ export async function renderClipVideo({ frame, layout, clips = [], stills = [], 
 
 // ---------- the export screen ----------
 
+let line = Promise.resolve();
+/** Runs video jobs one at a time, in the order asked for: an older phone cannot run two encoders at once. */
+export function inLine(job) {
+  const turn = line.then(job);
+  line = turn.catch(() => {}); // a job that fails does not hold up the next one
+  return turn;
+}
+
 const view = { token: 0, status: 'idle', blob: null, error: null, url: null, file: null };
 
-/** For tests: {status, blob, error}. */
+/** What the clip's box is doing (tall-export.js, tests): {status, blob, error}. */
 export function clipState() {
   return { status: view.status, blob: view.blob, error: view.error };
 }
@@ -500,7 +583,8 @@ function forget() {
   view.error = null;
 }
 
-function hasClips(detail) {
+/** True when a cell has a clip to play. */
+export function hasClips(detail) {
   return Array.isArray(detail.clips) && detail.clips.some((c) => c && c.frames && c.frames.length);
 }
 
@@ -553,17 +637,20 @@ function renderClipExport(detail) {
     if (relayMode) status.append(percent);
     let out;
     try {
-      out = await renderClipVideo({
-        frame: detail.frame,
-        clips: detail.clips || [],
-        stills: detail.cells,
-        overlays: detail.overlays,
-        opts: detail.opts,
-        motion: relayMode ? 'relay' : undefined,
-        onProgress: (done) => {
-          percent.textContent = ` ${Math.round(done * 100)}%`;
-        },
-      });
+      out = await inLine(() =>
+        renderClipVideo({
+          frame: detail.frame,
+          clips: detail.clips || [],
+          stills: detail.cells,
+          overlays: detail.overlays,
+          opts: detail.opts,
+          motion: relayMode ? 'relay' : undefined,
+          unwanted: () => token !== view.token,
+          onProgress: (done) => {
+            percent.textContent = ` ${Math.round(done * 100)}%`;
+          },
+        }),
+      );
     } catch (err) {
       if (token !== view.token) return;
       view.error = err;

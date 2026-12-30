@@ -208,6 +208,10 @@
   --clip-video-max-h: 60svh; /* the clip playing; a tall strip gets narrower, never cut */
   --clip-video-bg: var(--surface); /* behind the clip while it loads */
 
+  /* ---------- the 9:16 files on the export screen (js/tall-export.js) ---------- */
+  --tall-preview-w: clamp(84px, 26vw, 128px); /* the 9:16 page beside its buttons */
+  --tall-actions-min: 204px; /* the longest button name on one line */
+
   /* ---------- export screen (js/export.js) ---------- */
   --export-preview-max-h: 46svh; /* the finished sheet; also the picture to long-press when saving fails */
 

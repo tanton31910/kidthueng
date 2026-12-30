@@ -12,6 +12,7 @@
 // inAppBrowser(nav, doc)        -> what the screens ask: detectInAppBrowser for this page, or 'webview'
 //   where inlineVideoBlocked says so although the user agent looks like a real browser; null otherwise.
 // detectPlatform(userAgent)     -> 'ios' | 'android' | 'other'
+// takesLivePhotos(nav)          -> true on an iPhone, iPad or iPod: the only phones with Live Photos
 // externalBrowserUrl(href, {app, platform}) -> a link that leaves the in-app browser, or null:
 //   LINE (iPhone and Android): the same page with ?openExternalBrowser=1, which LINE opens in the
 //   phone's default browser. Other apps on Android: a Chrome intent link. Other apps on iPhone: null
@@ -95,6 +96,15 @@ export function detectPlatform(userAgent) {
   if (/\b(iPhone|iPad|iPod)\b/.test(ua)) return 'ios';
   if (/\bAndroid\b/.test(ua)) return 'android';
   return 'other';
+}
+
+/**
+ * True on an iPhone, iPad or iPod. An iPad, and an iPhone asked for the desktop page, call themselves a Mac;
+ * they have a touch screen, which no Mac has.
+ */
+export function takesLivePhotos(nav = globalThis.navigator) {
+  if (!nav) return false;
+  return detectPlatform(nav.userAgent) === 'ios' || (/\bMacintosh\b/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 }
 
 /**
