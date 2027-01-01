@@ -392,9 +392,10 @@ export function whileWanted(p, unwanted) {
   };
 }
 
-/** Whether two decoder settings need the video to be read differently. Settings sent again unchanged do not. */
+/** Whether two decoder settings need the video to be read differently. A value left out is not a changed one. */
 function otherSettings(a, b) {
-  if (a.codedWidth !== b.codedWidth || a.codedHeight !== b.codedHeight) return true;
+  const differs = (x, y) => x != null && y != null && x !== y;
+  if (differs(a.codedWidth, b.codedWidth) || differs(a.codedHeight, b.codedHeight)) return true;
   if (!a.description || !b.description) return false;
   const bytes = (d) => (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d));
   const x = bytes(a.description);
@@ -418,8 +419,13 @@ export async function encodeH264(p, { codecs, bitrate, isKey, onChunk, onProgres
     output: (chunk, meta) => {
       const config = meta && meta.decoderConfig;
       if (config) {
-        if (!settings) settings = config;
-        else if (otherSettings(settings, config)) failure = new Error('the video encoder changed its settings in the middle of the video');
+        if (settings && otherSettings(settings, config)) failure = new Error('the video encoder changed its settings in the middle of the video');
+        // What was said last for each value: a later one that leaves it out changes nothing.
+        settings = {
+          codedWidth: config.codedWidth ?? settings?.codedWidth,
+          codedHeight: config.codedHeight ?? settings?.codedHeight,
+          description: config.description ?? settings?.description,
+        };
       }
       onChunk(chunk, config ? { ...meta, decoderConfig: withTrueRange(config) } : meta);
     },
