@@ -116,7 +116,12 @@ async function renderTallExport(detail) {
       result.hidden = false;
       result.scrollIntoView({ block: 'nearest' });
     };
+    let taps = 0;
     const save = async (file, words, { sheet = apple } = {}) => {
+      // Only the last tap is answered, and what the one before it said goes at once.
+      const tap = ++taps;
+      result.hidden = true;
+      if (sheet) direct.hidden = true;
       let outcome = 'downloaded';
       try {
         if (sheet) outcome = await shareFiles([file]);
@@ -125,7 +130,7 @@ async function renderTallExport(detail) {
         console.warn('9:16: saving failed', err);
         outcome = 'failed';
       }
-      if (token !== view.token) return;
+      if (token !== view.token || tap !== taps) return;
       if (outcome === 'cancelled') {
         if (!words.closed) return;
         say(words.closed);
@@ -133,7 +138,6 @@ async function renderTallExport(detail) {
         direct.scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (sheet) direct.hidden = true;
       if (outcome === 'shared') say(words.shared);
       else if (outcome === 'failed') say(copy.tallSaveFailed);
       else {

@@ -253,12 +253,22 @@ function stillTimeTrack({ coverUnits, pictureUnits, sampleAt }) {
   );
 }
 
+/**
+ * Whether picture i stands i pictures after the first one. Order alone is not enough: the MOV counts every
+ * picture as equally long while the MP4 keeps the times it was given, so a late one puts the two and the cover apart.
+ */
+export function onTheClock(frames, fps) {
+  const step = 1e6 / fps;
+  return frames.every((f, i) => Math.abs(f.timestamp - frames[0].timestamp - i * step) < step / 2);
+}
+
 /** The MOV of the pair. See the top of this file. */
 export function livePhotoMov({ id, video, coverFrame }) {
   const { fps, frames, avcC } = video;
   if (!frames.length) throw new Error('livePhotoMov: no pictures');
   if (!avcC || !avcC.length) throw new Error('livePhotoMov: no encoder settings (avcC)');
   if (frames.some((f, i) => i > 0 && f.timestamp <= frames[i - 1].timestamp)) throw new Error('livePhotoMov: the pictures are not in showing order');
+  if (!onTheClock(frames, fps)) throw new Error('livePhotoMov: the pictures are not on the clock');
 
   const units = (pictures) => Math.round((pictures * MOVIE_SCALE) / fps);
   const head = join(atom('ftyp', 'qt  ', u32(0x200), 'qt  '), atom('wide'));

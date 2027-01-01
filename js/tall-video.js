@@ -23,7 +23,7 @@
 import { makeStage, encodeH264, encodeRecorder, newMp4, recorderType, clipSupport, hasClips, whileWanted, ClipError } from './clip.js';
 import { coverTimeline } from './clip-timeline.js';
 import { PAGE, SMALL_PAGE } from './layout.js';
-import { newContentId, livePhotoJpeg, livePhotoMov, livePhotoZip } from './live-photo.js';
+import { newContentId, livePhotoJpeg, livePhotoMov, livePhotoZip, onTheClock } from './live-photo.js';
 
 /** The video's file name in the tested formula. */
 export const TALL_VIDEO_NAME = 'motion_9x16.mp4';
@@ -82,6 +82,7 @@ async function encodeAll(p, codec, onProgress) {
   if (frames.length !== p.total) throw new Error(`${codec} gave ${frames.length} of ${p.total} pictures`);
   if (!meta?.decoderConfig.description?.byteLength || !frames[0].key) throw new Error(`${codec} gave no settings to play the video with`);
   if (frames.some((f, i) => i && f.timestamp <= frames[i - 1].timestamp)) throw new Error(`${codec} gave the pictures out of order`);
+  if (!onTheClock(frames, p.fps)) throw new Error(`${codec} gave the pictures at the wrong times`);
   return { frames, meta };
 }
 

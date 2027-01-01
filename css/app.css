@@ -166,6 +166,11 @@ button {
   font-size: var(--text-chip);
   line-height: var(--leading-tight);
   cursor: pointer;
+  transition: transform var(--press-ms) ease;
+}
+
+.music-toggle:active {
+  transform: scale(var(--press-scale));
 }
 
 /* home has no header bar: the button sits in the empty corner above the name */
@@ -1383,6 +1388,11 @@ section[data-screen="edit"] > .screen-body {
   font-size: var(--text-small);
   font-weight: var(--weight-bold);
   cursor: pointer;
+  transition: transform var(--press-ms) ease;
+}
+
+.home-demo-toggle:active {
+  transform: scale(var(--press-scale));
 }
 
 .home-demo-toggle .icon {

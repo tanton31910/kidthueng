@@ -211,7 +211,9 @@ export function clipSupport() {
 async function pickCodec(codecs, width, height, bitrate) {
   for (const codec of codecs) {
     try {
-      const res = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: CLIP_FPS, avc: { format: 'avc' } });
+      // Some phones never answer this at all: without a limit the button stays at กำลังทำไฟล์ for good.
+      const asked = VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: CLIP_FPS, avc: { format: 'avc' } });
+      const res = await within(asked, SUPPORT_MS, 'the phone did not say whether it has this encoder');
       if (res && res.supported) return res.config;
     } catch {
       // try the next one
@@ -348,6 +350,8 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 // iPhones), so a gap between two looks counts as one short tick however long it really was.
 export const STALL_MS = 10_000;
 const TICK_MS = 100;
+/** The longest wait for the phone to say whether it has a video profile. It normally answers at once. */
+const SUPPORT_MS = 4000;
 const TICK_CAP_MS = 250;
 
 /** A clock for one wait: `over(ms)` is true once that much awake time has passed since it was made. */
@@ -388,31 +392,53 @@ export function whileWanted(p, unwanted) {
   };
 }
 
+/** Whether two decoder settings need the video to be read differently. Settings sent again unchanged do not. */
+function otherSettings(a, b) {
+  if (a.codedWidth !== b.codedWidth || a.codedHeight !== b.codedHeight) return true;
+  if (!a.description || !b.description) return false;
+  const bytes = (d) => (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d));
+  const x = bytes(a.description);
+  const y = bytes(b.description);
+  return x.length !== y.length || x.some((v, i) => v !== y[i]);
+}
+
 /**
  * Every picture of a painter through the phone's own H.264 encoder. onChunk(chunk, meta) gets the pictures as
  * they come out; isKey(i) says which ones stand on their own. Returns the profile used, or null when the
  * browser has none of `codecs` at this size. meta.decoderConfig says which brightness range the stream really
- * uses (h264.js), so the file is labelled right.
+ * uses (h264.js), so the file is labelled right. A file keeps one set of settings only, so an encoder that
+ * changes them in the middle is an error.
  */
 export async function encodeH264(p, { codecs, bitrate, isKey, onChunk, onProgress }) {
   const config = await pickCodec(codecs, p.width, p.height, bitrate);
   if (!config) return null;
   let failure = null;
+  let settings = null;
   const encoder = new VideoEncoder({
-    output: (chunk, meta) => onChunk(chunk, meta && meta.decoderConfig ? { ...meta, decoderConfig: withTrueRange(meta.decoderConfig) } : meta),
+    output: (chunk, meta) => {
+      const config = meta && meta.decoderConfig;
+      if (config) {
+        if (!settings) settings = config;
+        else if (otherSettings(settings, config)) failure = new Error('the video encoder changed its settings in the middle of the video');
+      }
+      onChunk(chunk, config ? { ...meta, decoderConfig: withTrueRange(config) } : meta);
+    },
     error: (err) => {
       failure = err;
     },
   });
-  encoder.configure({ codec: config.codec, width: p.width, height: p.height, bitrate, framerate: p.fps, avc: { format: 'avc' } });
   const step = 1e6 / p.fps;
   try {
+    encoder.configure({ codec: config.codec, width: p.width, height: p.height, bitrate, framerate: p.fps, avc: { format: 'avc' } });
     for (let i = 0; i < p.total; i++) {
       if (failure) throw failure;
       p.paint(i);
       const vf = new VideoFrame(p.canvas, { timestamp: Math.round(i * step), duration: Math.round(step) });
-      encoder.encode(vf, { keyFrame: isKey(i) });
-      vf.close();
+      try {
+        encoder.encode(vf, { keyFrame: isKey(i) });
+      } finally {
+        vf.close(); // a picture left open holds its memory until the page goes
+      }
       if (onProgress) onProgress((i + 1) / p.total);
       const stuck = waitClock();
       while (encoder.encodeQueueSize > 3 && !failure) {
